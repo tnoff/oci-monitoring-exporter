@@ -102,8 +102,8 @@ Runs as a single-replica Deployment in the `monitoring` namespace of the OKE
 cluster, defined in
 [`docker-apps/monitoring/oci-monitoring-exporter/`](https://github.com/tnoff/docker-apps/tree/main/monitoring/oci-monitoring-exporter):
 
-- Image `iad.ocir.io/tnoff/oci-monitoring-exporter`; a release dispatches to
-  docker-apps' `bump-image-pin.yml`, which updates the pin.
+- Image `iad.ocir.io/tnoff/oci-monitoring-exporter`; a merge that bumps `VERSION` and
+  changes an image input dispatches to docker-apps' `bump-image-pin.yml`, which updates the pin.
 - It authenticates as a resource principal (`OCI_AUTH=resource_principal`): a
   native `rpst` sidecar exchanges the pod's ServiceAccount token for a short-lived
   token and rewrites it on a timer, so no API key is stored. The access is the

@@ -90,3 +90,32 @@ src/oci_monitoring_exporter/
   exporter.py    Prometheus collector + poll cycle
   main.py        HTTP server (/metrics + /healthz), poll loop, signal handling
 ```
+
+## Workflows
+
+Three files in `.github/workflows/`, plus the fleet failure notifier:
+
+- `ci.yml` runs on pull requests. The `CI result` job is the one the branch ruleset requires. Which jobs run
+  depends on the files changed: the tests when `src/`, `tests/`, `pyproject.toml`, `tox.ini`, `.pylintrc*` or
+  `.github/` change; the image build when the Dockerfile, `pyproject.toml` or `src/` change; the workflow contracts
+  check when `.github/` changes. The secret scan always runs. The lists are in the `changes` job, so a new top-level
+  source directory has to be added there.
+- `cd.yml` runs on pushes to `main`: the release, the image push and docker-apps bump (when `VERSION` and an image
+  input changed), the mirror, the docs, and a tox cache re-warm when `pyproject.toml` or `tox.ini` changed.
+- `scheduled.yml` runs weekly, and by hand from the Actions tab. The weekly run does Renovate, branch cleanup and
+  a full tox run on every interpreter (the coverage report is kept as an artifact for 30 days, and a failure
+  alerts like any other). A manual run does Renovate only, unless you tick branch cleanup or set `tox` to `cache`
+  (build the environments and save the cache for pull requests) or `full`.
+
+## Releasing
+
+`VERSION` is the single source of truth: bump it and add a changelog fragment under `changelog.d/`, and CD folds the
+fragments into `CHANGELOG.md`, tags the commit and creates the GitHub release in the one run. A merge that does not
+change `VERSION` releases nothing, and a fragment merged without a bump waits for the next one. Don't tag by hand.
+
+The image is pushed to OCIR (`iad.ocir.io/tnoff/oci-monitoring-exporter`, with a short-lived token from the job's
+GitHub OIDC identity) and docker-apps is asked to bump its pin only when `VERSION` changed **and** the Dockerfile,
+`pyproject.toml` or `src/` changed: the image and the version go hand in hand.
+
+Renovate's code updates go on `renovate/dev-` branches, which bump `VERSION`. Everything that is not code (action
+and workflow pins, test and lint tooling) is one grouped `ci tooling` PR with no bump, so it never releases.
