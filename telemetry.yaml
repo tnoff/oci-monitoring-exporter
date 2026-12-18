@@ -39,4 +39,36 @@ metrics:
     unit: '1'
 normalize:
   strip_logger_prefix: src.
-spans: {}
+spans:
+  oci_exporter.namespace.poll:
+    attributes:
+      namespace:
+        bounded_by: configured queries
+        max_values: 20
+    description: 'One configured query: the OCI call, its error handling and the poll
+      metrics. Error status with the exception recorded on failure.'
+    kind: internal
+  oci_exporter.oci.summarize:
+    attributes:
+      metric:
+        bounded_by: configured metric names
+        max_values: 100
+      namespace:
+        bounded_by: configured queries
+        max_values: 20
+      series:
+        unbounded: count of series OCI returned for the query
+    description: One SummarizeMetricsData call to OCI Monitoring for a single metric
+      name; where the poll time goes.
+    kind: client
+  oci_exporter.poll:
+    attributes:
+      datapoints:
+        unbounded: count of datapoints collected in the cycle
+      failed_queries:
+        unbounded: count of queries that failed in the cycle
+      queries:
+        unbounded: count of configured queries, a small integer
+    description: One poll cycle over every configured query; root span of the poll
+      loop. Error status when any query failed.
+    kind: internal

@@ -9,7 +9,7 @@ from src.oci_monitoring_exporter.config import Config, MetricQuery, load_queries
 
 def test_from_env_defaults(monkeypatch):
     for var in (
-        "OTLP_ENDPOINT", "OTLP_METRICS_ENABLED", "OTLP_LOGS_ENABLED", "METRICS_PORT",
+        "OTLP_ENDPOINT", "OTLP_METRICS_ENABLED", "OTLP_LOGS_ENABLED", "OTLP_TRACES_ENABLED", "METRICS_PORT",
         "METRICS_ADDR", "POLL_INTERVAL_SECONDS", "OCI_CONFIG_FILE", "OCI_PROFILE",
         "OCI_REGION", "OCI_AUTH", "QUERIES_FILE", "THIRD_PARTY_DEBUG_LOGS",
         "OCI_COMPARTMENT_ID",
@@ -23,6 +23,7 @@ def test_from_env_defaults(monkeypatch):
     assert cfg.poll_interval_seconds == 60
     assert cfg.otlp_endpoint == "http://localhost:4318"
     assert cfg.otlp_metrics_enabled is False
+    assert cfg.otlp_traces_enabled is False
     assert cfg.oci_profile == "DEFAULT"
     assert cfg.oci_auth == "api_key"
     # Third-party HTTP debug noise is off by default.
@@ -44,6 +45,7 @@ def test_from_env_overrides(monkeypatch):
     assert cfg.metrics_port == 8000
     assert cfg.poll_interval_seconds == 30
     assert cfg.otlp_metrics_enabled is True
+    assert cfg.otlp_traces_enabled is False
     assert cfg.oci_region == "us-phoenix-1"
     assert cfg.third_party_debug_logs is True
 

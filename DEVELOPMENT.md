@@ -56,6 +56,7 @@ Two modes, chosen with `OCI_AUTH` (instance principals are not supported):
 | `OCI_REGION`            | _(unset → profile's region)_                   | Override the region for the Monitoring client.               |
 | `OTLP_METRICS_ENABLED`  | `false`                                        | Emit the exporter's own OTLP metrics.                        |
 | `OTLP_LOGS_ENABLED`     | `false`                                        | Ship Python logs to OTLP via the OTel `LoggingHandler`.      |
+| `OTLP_TRACES_ENABLED`   | `false`                                        | Emit the poll-cycle spans over OTLP.                         |
 | `THIRD_PARTY_DEBUG_LOGS`| `false`                                        | Keep urllib3's per-request DEBUG lines (every OTLP/OCI HTTP call). Off by default so they don't drown the app's logs or echo back through OTLP. |
 
 In `resource_principal` mode the OCI SDK itself reads these, set by the

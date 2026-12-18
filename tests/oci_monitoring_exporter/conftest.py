@@ -24,6 +24,7 @@ def make_config(sample_query):
             otlp_insecure=True,
             otlp_metrics_enabled=False,
             otlp_logs_enabled=False,
+            otlp_traces_enabled=False,
             metrics_addr="127.0.0.1",
             metrics_port=9090,
             poll_interval_seconds=60,

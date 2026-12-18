@@ -6,11 +6,14 @@ import os
 from dataclasses import dataclass, field
 
 import oci
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind
 from oci.monitoring.models import SummarizeMetricsDataDetails
 
 from .config import AUTH_RESOURCE_PRINCIPAL, Config, MetricQuery
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 # How far back to ask OCI for datapoints. OCI Monitoring aggregates to a
 # 1-minute minimum and a query window must be wider than the metric interval,
@@ -116,10 +119,16 @@ class OCIMonitoringClient:
                 end_time=end,
                 resource_group=query.resource_group or None,
             )
-            resp = self._get_client().summarize_metrics_data(
-                compartment_id=query.compartment_id,
-                summarize_metrics_data_details=details,
-            )
+            with tracer.start_as_current_span(
+                "oci_exporter.oci.summarize",
+                kind=SpanKind.CLIENT,
+                attributes={"namespace": query.namespace, "metric": metric_name},
+            ) as span:
+                resp = self._get_client().summarize_metrics_data(
+                    compartment_id=query.compartment_id,
+                    summarize_metrics_data_details=details,
+                )
+                span.set_attribute("series", len(resp.data))
             for series in resp.data:
                 if not series.aggregated_datapoints:
                     continue
