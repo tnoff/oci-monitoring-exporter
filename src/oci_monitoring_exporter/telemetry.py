@@ -1,4 +1,4 @@
-"""OpenTelemetry configuration for the exporter's own logs and metrics.
+"""OpenTelemetry configuration for the exporter's own logs, metrics and traces.
 
 This is the exporter observing *itself* (poll counts, errors, OCI API
 latency) and shipping to the LGTM stack via OTLP — distinct from the
@@ -9,12 +9,15 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from opentelemetry import metrics
+from opentelemetry import metrics, trace
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import get_aggregated_resources, OTELResourceDetector
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk._logs import LoggerProvider
 from opentelemetry._logs import set_logger_provider
@@ -31,13 +34,16 @@ class Metrics:
     poll_duration: Any  # Histogram — seconds per OCI SummarizeMetricsData call
 
 
-def setup_telemetry(cfg: Config) -> tuple[Optional[MeterProvider], Optional[LoggerProvider]]:
+def setup_telemetry(
+    cfg: Config,
+) -> tuple[Optional[MeterProvider], Optional[LoggerProvider], Optional[TracerProvider]]:
     """Initialize OpenTelemetry with OTLP exporters based on configuration."""
 
     resource = get_aggregated_resources(detectors=[OTELResourceDetector()])
 
     meter_provider = None
     logger_provider = None
+    tracer_provider = None
 
     # Metrics
     if cfg.otlp_metrics_enabled:
@@ -62,7 +68,16 @@ def setup_telemetry(cfg: Config) -> tuple[Optional[MeterProvider], Optional[Logg
     else:
         logging.info("OTLP logs disabled")
 
-    return meter_provider, logger_provider
+    # Traces
+    if cfg.otlp_traces_enabled:
+        tracer_provider = TracerProvider(resource=resource)
+        tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+        trace.set_tracer_provider(tracer_provider)
+        logging.info("OTLP traces enabled")
+    else:
+        logging.info("OTLP traces disabled")
+
+    return meter_provider, logger_provider, tracer_provider
 
 
 def create_metrics(meter_provider: Optional[MeterProvider]) -> Optional[Metrics]:
@@ -91,6 +106,7 @@ def create_metrics(meter_provider: Optional[MeterProvider]) -> Optional[Metrics]
 def shutdown_telemetry(
     meter_provider: Optional[MeterProvider],
     logger_provider: Optional[LoggerProvider],
+    tracer_provider: Optional[TracerProvider] = None,
 ) -> None:
     """Flush and shut down the OTLP providers so nothing is lost on exit."""
     if meter_provider:
@@ -101,3 +117,7 @@ def shutdown_telemetry(
         logging.debug("Flushing logs...")
         logger_provider.force_flush(timeout_millis=30000)
         logger_provider.shutdown()
+    if tracer_provider:
+        logging.debug("Flushing traces...")
+        tracer_provider.force_flush(timeout_millis=30000)
+        tracer_provider.shutdown()

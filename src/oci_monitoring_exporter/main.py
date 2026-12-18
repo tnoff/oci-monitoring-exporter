@@ -96,7 +96,7 @@ def main() -> int:
     if not cfg.third_party_debug_logs:
         quiet_noisy_loggers()
 
-    meter_provider, logger_provider = setup_telemetry(cfg)
+    meter_provider, logger_provider, tracer_provider = setup_telemetry(cfg)
     app_metrics = create_metrics(meter_provider)
 
     collector = OCIMetricsCollector()
@@ -106,7 +106,7 @@ def main() -> int:
         oci_client = OCIMonitoringClient(cfg)
     except Exception as e:
         logger.error("Failed to initialize OCI client: %s", e)
-        shutdown_telemetry(meter_provider, logger_provider)
+        shutdown_telemetry(meter_provider, logger_provider, tracer_provider)
         return 1
 
     exporter = Exporter(cfg, oci_client, collector, app_metrics)
@@ -128,6 +128,6 @@ def main() -> int:
     finally:
         logger.info("Stopping HTTP server and flushing telemetry...")
         httpd.shutdown()
-        shutdown_telemetry(meter_provider, logger_provider)
+        shutdown_telemetry(meter_provider, logger_provider, tracer_provider)
         logger.info("Shutdown complete")
     return 0

@@ -64,6 +64,7 @@ class Config:
     otlp_insecure: bool
     otlp_metrics_enabled: bool
     otlp_logs_enabled: bool
+    otlp_traces_enabled: bool
 
     # HTTP server exposing /metrics + /healthz.
     metrics_addr: str
@@ -113,6 +114,7 @@ class Config:
             otlp_insecure=os.getenv("OTLP_INSECURE", "true").lower() == "true",
             otlp_metrics_enabled=os.getenv("OTLP_METRICS_ENABLED", "false").lower() == "true",
             otlp_logs_enabled=os.getenv("OTLP_LOGS_ENABLED", "false").lower() == "true",
+            otlp_traces_enabled=os.getenv("OTLP_TRACES_ENABLED", "false").lower() == "true",
             # Binds all interfaces by design — the exporter exists to be scraped.
             metrics_addr=os.getenv("METRICS_ADDR", "0.0.0.0"),  # nosec B104
             metrics_port=int(os.getenv("METRICS_PORT", "9090")),

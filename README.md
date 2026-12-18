@@ -45,7 +45,9 @@ values empty. Only the newest datapoint per series from a 15-minute lookback
 window is exposed.
 
 The exporter's own telemetry is sent over OTLP when `OTLP_METRICS_ENABLED` /
-`OTLP_LOGS_ENABLED` are on: `oci_exporter_poll_total` (counter, labelled
+`OTLP_LOGS_ENABLED` / `OTLP_TRACES_ENABLED` are on. Traces are one `oci_exporter.poll`
+span per cycle, an `oci_exporter.namespace.poll` child per query and an
+`oci_exporter.oci.summarize` client span per OCI call (see `docs/TELEMETRY.md`). Metrics: `oci_exporter_poll_total` (counter, labelled
 `namespace` and `outcome` of `ok`/`error`) and `oci_exporter_poll_duration_seconds`
 (histogram, per query), plus its logs.
 
