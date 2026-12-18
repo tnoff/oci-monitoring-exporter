@@ -27,6 +27,8 @@ dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "pytest-mock==3.17.0",
+    # Fails the tests when the metrics, spans and logs they see differ from telemetry.yaml.
+    "otel-contract @ git+https://github.com/tnoff/otel-contract@v0.2.0",
 ]
 
 [tool.setuptools.dynamic]
@@ -35,6 +37,12 @@ version = { file = "VERSION" }
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["src*"]
+
+[tool.pytest.ini_options]
+# The suite imports the app as `src.oci_monitoring_exporter`, which is the logger name its modules log under;
+# telemetry.yaml names them without the `src.` prefix. Only this logger is captured: raising the root logger
+# makes the real OTLP log handler some tests leave on it feed back on itself and hang the run.
+addopts = "--telemetry-capture-logger=src.oci_monitoring_exporter"
 
 [tool.pylint.main]
 # Not 0: parallel pylint pickles its linter with dill, which breaks on Python 3.15

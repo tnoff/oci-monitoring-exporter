@@ -40,6 +40,16 @@ consumer for its own internal observability. Don't conflate the two:
 - **Crib `oke-security-scanner`.** Test layout, OTLP wiring, Dockerfile, and CI
   shape are settled by that sibling — match it rather than reinventing.
 
+## Telemetry contract
+
+The exporter's own OTLP metrics, spans and log shape are documented in `telemetry.yaml` (rendered to
+`docs/TELEMETRY.md`, which TechDocs publishes) and enforced by the `otel-contract` pytest plugin: a test run fails when what the
+suite emits differs from the file. After changing an instrument, a label or a logger, run
+`pytest tests/ --telemetry-update`, fill in any `TODO` descriptions, and commit both files. A new label needs a
+`values:` list or a `bounded_by:` reason with `max_values`; an unbounded metric label is not allowed. Instruments
+only appear if a test drives them through the real `create_metrics()`, as `test_telemetry_contract.py` does.
+The Prometheus series on `/metrics` are a different surface and are not covered.
+
 ## Tests
 
 `tox` runs pytest + pylint + bandit across py3.13 / py3.14 / py3.15. pylint is expected
