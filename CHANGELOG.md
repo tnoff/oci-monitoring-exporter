@@ -6,6 +6,12 @@ file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.27] - 2026-12-18
+
+### Changed
+
+- Bumped opentelemetry-sdk to v1.46.2 and PyYAML to v6.0.5, so the pins match the exact ones the `otel-contract` test plugin (now v0.3.1) declares; the two would not resolve together otherwise.
+
 ## [0.2.26] - 2026-12-05
 
 ### Changed
