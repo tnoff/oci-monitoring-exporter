@@ -1,0 +1,41 @@
+logs:
+  oci_monitoring_exporter.exporter:
+    fields: {}
+    levels:
+    - ERROR
+    - INFO
+  oci_monitoring_exporter.main:
+    fields: {}
+    levels:
+    - ERROR
+    - INFO
+  oci_monitoring_exporter.oci_client:
+    fields: {}
+    levels:
+    - DEBUG
+    - INFO
+    - WARNING
+metrics:
+  oci_exporter_poll_duration_seconds:
+    description: Wall-clock seconds per OCI SummarizeMetricsData call
+    labels:
+      namespace:
+        bounded_by: queries in the mounted ConfigMap, one OCI namespace each
+        max_values: 50
+    type: histogram
+    unit: s
+  oci_exporter_poll_total:
+    description: OCI Monitoring poll cycles run, by namespace and outcome
+    labels:
+      namespace:
+        bounded_by: queries in the mounted ConfigMap, one OCI namespace each
+        max_values: 50
+      outcome:
+        values:
+        - error
+        - ok
+    type: counter
+    unit: '1'
+normalize:
+  strip_logger_prefix: src.
+spans: {}
