@@ -1,3 +1,4 @@
+doc: docs/TELEMETRY.md
 logs:
   oci_monitoring_exporter.exporter:
     fields: {}

@@ -42,8 +42,8 @@ consumer for its own internal observability. Don't conflate the two:
 
 ## Telemetry contract
 
-The exporter's own OTLP metrics, spans and log shape are documented in `telemetry.yaml` (rendered in
-[TELEMETRY.md](TELEMETRY.md)) and enforced by the `otel-contract` pytest plugin: a test run fails when what the
+The exporter's own OTLP metrics, spans and log shape are documented in `telemetry.yaml` (rendered to
+`docs/TELEMETRY.md`, which TechDocs publishes) and enforced by the `otel-contract` pytest plugin: a test run fails when what the
 suite emits differs from the file. After changing an instrument, a label or a logger, run
 `pytest tests/ --telemetry-update`, fill in any `TODO` descriptions, and commit both files. A new label needs a
 `values:` list or a `bounded_by:` reason with `max_values`; an unbounded metric label is not allowed. Instruments
