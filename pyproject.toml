@@ -10,7 +10,7 @@ dynamic = ["version"]
 requires-python = ">=3.13"
 dependencies = [
     "oci==2.194.0",
-    "prometheus-client==0.26.0",
+    "prometheus-client==0.27.0",
     "PyYAML==6.0.5",
     "opentelemetry-api",
     "opentelemetry-sdk==1.46.2",
