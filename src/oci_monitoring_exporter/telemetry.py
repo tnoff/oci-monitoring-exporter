@@ -25,6 +25,18 @@ from opentelemetry.instrumentation.logging.handler import LoggingHandler
 
 from .config import Config
 
+# Loggers that belong to the OTLP export path itself. Shipping their records over OTLP
+# feeds the exporter its own log lines (urllib3 logs every POST), so the queue never
+# drains and flush/shutdown can hang.
+_EXPORTER_LOGGERS = ("urllib3", "opentelemetry")
+
+
+class _ExcludeExporterLogs(logging.Filter):
+    """Drop records emitted by the OTLP export path from the OTLP log handler."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not record.name.startswith(_EXPORTER_LOGGERS)
+
 
 @dataclass
 class Metrics:
@@ -63,6 +75,7 @@ def setup_telemetry(
         log_exporter = OTLPLogExporter()
         logger_provider.add_log_record_processor(BatchLogRecordProcessor(log_exporter))
         handler = LoggingHandler(level=logging.NOTSET, logger_provider=logger_provider)
+        handler.addFilter(_ExcludeExporterLogs())
         logging.getLogger().addHandler(handler)
         logging.info("OTLP logs enabled")
     else:
