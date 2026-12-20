@@ -47,9 +47,10 @@ window is exposed.
 The exporter's own telemetry is sent over OTLP when `OTLP_METRICS_ENABLED` /
 `OTLP_LOGS_ENABLED` / `OTLP_TRACES_ENABLED` are on. Traces are one `oci_exporter.poll`
 span per cycle, an `oci_exporter.namespace.poll` child per query and an
-`oci_exporter.oci.summarize` client span per OCI call (see `docs/TELEMETRY.md`). Metrics: `oci_exporter_poll_total` (counter, labelled
-`namespace` and `outcome` of `ok`/`error`) and `oci_exporter_poll_duration_seconds`
-(histogram, per query), plus its logs.
+`oci_exporter.oci.summarize` client span per OCI call (see `docs/TELEMETRY.md`), plus its logs. It emits no OTLP metrics of its own: poll
+health is read from the span metrics the collector derives from these traces
+(`traces_span_metrics_calls` and `traces_span_metrics_duration_*`), which is what its alerts
+and dashboard use. `OTLP_METRICS_ENABLED` is still read, but nothing emits through it.
 
 ## Endpoints
 

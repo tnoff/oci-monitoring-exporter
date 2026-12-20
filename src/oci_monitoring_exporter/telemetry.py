@@ -1,13 +1,12 @@
 """OpenTelemetry configuration for the exporter's own logs, metrics and traces.
 
-This is the exporter observing *itself* (poll counts, errors, OCI API
-latency) and shipping to the LGTM stack via OTLP — distinct from the
+This is the exporter observing *itself* (poll and OCI-call spans, logs)
+and shipping to the LGTM stack via OTLP — distinct from the
 Prometheus metrics it re-exposes on ``/metrics`` (see :mod:`.exporter`).
 """
 
 import logging
-from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Optional
 
 from opentelemetry import metrics, trace
 from opentelemetry.sdk.metrics import MeterProvider
@@ -36,14 +35,6 @@ class _ExcludeExporterLogs(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         return not record.name.startswith(_EXPORTER_LOGGERS)
-
-
-@dataclass
-class Metrics:
-    """The exporter's internal-observability instruments (not the OCI data)."""
-
-    poll_total: Any  # Counter — poll cycles run, labelled by namespace + outcome
-    poll_duration: Any  # Histogram — seconds per OCI SummarizeMetricsData call
 
 
 def setup_telemetry(
@@ -91,29 +82,6 @@ def setup_telemetry(
         logging.info("OTLP traces disabled")
 
     return meter_provider, logger_provider, tracer_provider
-
-
-def create_metrics(meter_provider: Optional[MeterProvider]) -> Optional[Metrics]:
-    """Create the exporter's internal-observability instruments.
-
-    Returns ``None`` when ``meter_provider`` is ``None`` (OTLP metrics off).
-    """
-    if not meter_provider:
-        return None
-
-    meter = meter_provider.get_meter(__name__)
-    return Metrics(
-        poll_total=meter.create_counter(
-            "oci_exporter_poll_total",
-            description="OCI Monitoring poll cycles run, by namespace and outcome",
-            unit="1",
-        ),
-        poll_duration=meter.create_histogram(
-            "oci_exporter_poll_duration_seconds",
-            description="Wall-clock seconds per OCI SummarizeMetricsData call",
-            unit="s",
-        ),
-    )
 
 
 def shutdown_telemetry(

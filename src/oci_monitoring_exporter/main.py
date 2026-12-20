@@ -18,7 +18,7 @@ from prometheus_client import REGISTRY, make_wsgi_app
 from .config import Config
 from .exporter import Exporter, OCIMetricsCollector
 from .oci_client import OCIMonitoringClient
-from .telemetry import setup_telemetry, create_metrics, shutdown_telemetry
+from .telemetry import setup_telemetry, shutdown_telemetry
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +97,6 @@ def main() -> int:
         quiet_noisy_loggers()
 
     meter_provider, logger_provider, tracer_provider = setup_telemetry(cfg)
-    app_metrics = create_metrics(meter_provider)
 
     collector = OCIMetricsCollector()
     REGISTRY.register(collector)
@@ -109,7 +108,7 @@ def main() -> int:
         shutdown_telemetry(meter_provider, logger_provider, tracer_provider)
         return 1
 
-    exporter = Exporter(cfg, oci_client, collector, app_metrics)
+    exporter = Exporter(cfg, oci_client, collector)
 
     stop = threading.Event()
 

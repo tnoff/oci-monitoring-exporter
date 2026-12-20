@@ -43,7 +43,7 @@ spec:
             range: false
             expr: >-
               1 - clamp_max(sum(increase(traces_span_metrics_calls{service_name="oci-monitoring-exporter",
-              span_name="oci_exporter.namespace.poll", status_code="STATUS_CODE_UNSET"}[15m])) or vector(0), 1)
+              span_name="oci_exporter.namespace.poll", status_code!="STATUS_CODE_ERROR"}[15m])) or vector(0), 1)
         - refId: C
           datasourceUid: __expr__
           relativeTimeRange: {from: 0, to: 0}

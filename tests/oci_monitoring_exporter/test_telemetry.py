@@ -57,22 +57,6 @@ def test_setup_telemetry_attaches_filter_to_otlp_handler(make_config):
         telemetry.shutdown_telemetry(None, logger_provider)
 
 
-def test_create_metrics_none_without_provider():
-    assert telemetry.create_metrics(None) is None
-
-
-def test_create_metrics_builds_instruments(make_config):
-    cfg = make_config(otlp_metrics_enabled=True)
-    meter_provider, _, _ = telemetry.setup_telemetry(cfg)
-    try:
-        metrics = telemetry.create_metrics(meter_provider)
-        assert metrics is not None
-        assert metrics.poll_total is not None
-        assert metrics.poll_duration is not None
-    finally:
-        telemetry.shutdown_telemetry(meter_provider, None)
-
-
 def test_shutdown_telemetry_handles_none():
     # Should be a no-op, not raise.
     telemetry.shutdown_telemetry(None, None, None)

@@ -1,5 +1,7 @@
 """Tests for the Prometheus exposition layer + poll cycle."""
 
+from opentelemetry.trace import StatusCode
+
 from src.oci_monitoring_exporter.config import MetricQuery
 from src.oci_monitoring_exporter.exporter import (
     Exporter,
@@ -84,41 +86,23 @@ def test_poll_survives_query_error(make_config, sample_query):
     assert exporter.poll() == []
 
 
-class _RecordingMetrics:
-    """Minimal stand-in for telemetry.Metrics capturing instrument calls."""
-
-    def __init__(self):
-        self.counted = []
-        self.recorded = []
-        self.poll_total = self
-        self.poll_duration = self
-
-    def add(self, value, attrs):
-        self.counted.append((value, attrs))
-
-    def record(self, value, attrs):
-        self.recorded.append((value, attrs))
-
-
-def test_poll_records_app_metrics_on_success(make_config, sample_query):
-    cfg = make_config(queries=[sample_query])
-    metrics = _RecordingMetrics()
-    exporter = Exporter(cfg, _FakeOCI([]), OCIMetricsCollector(), app_metrics=metrics)
+def test_successful_spans_end_with_status_ok(make_config, sample_query, finished_spans):
+    exporter = Exporter(make_config(queries=[sample_query]), _FakeOCI([]), OCIMetricsCollector())
 
     exporter.poll()
 
-    assert metrics.counted == [(1, {"namespace": "oci_computeagent", "outcome": "ok"})]
-    assert len(metrics.recorded) == 1
-    assert metrics.recorded[0][1] == {"namespace": "oci_computeagent"}
+    spans = {span.name: span for span in finished_spans()}
+    assert set(spans) == {"oci_exporter.poll", "oci_exporter.namespace.poll"}
+    assert all(span.status.status_code is StatusCode.OK for span in spans.values())
 
 
-def test_poll_records_error_outcome(make_config, sample_query):
-    cfg = make_config(queries=[sample_query])
-    metrics = _RecordingMetrics()
+def test_a_failed_query_is_an_error_span_and_fails_the_cycle(make_config, sample_query, finished_spans):
     exporter = Exporter(
-        cfg, _FakeOCI([], raise_for="oci_computeagent"), OCIMetricsCollector(), app_metrics=metrics
+        make_config(queries=[sample_query]), _FakeOCI([], raise_for="oci_computeagent"), OCIMetricsCollector()
     )
 
     exporter.poll()
 
-    assert metrics.counted == [(1, {"namespace": "oci_computeagent", "outcome": "error"})]
+    spans = {span.name: span for span in finished_spans()}
+    assert spans["oci_exporter.namespace.poll"].status.status_code is StatusCode.ERROR
+    assert spans["oci_exporter.poll"].status.status_code is StatusCode.ERROR

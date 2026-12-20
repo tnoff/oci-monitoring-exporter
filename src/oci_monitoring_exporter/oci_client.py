@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 import oci
 from opentelemetry import trace
-from opentelemetry.trace import SpanKind
+from opentelemetry.trace import SpanKind, Status, StatusCode
 from oci.monitoring.models import SummarizeMetricsDataDetails
 
 from .config import AUTH_RESOURCE_PRINCIPAL, Config, MetricQuery
@@ -129,6 +129,7 @@ class OCIMonitoringClient:
                     summarize_metrics_data_details=details,
                 )
                 span.set_attribute("series", len(resp.data))
+                span.set_status(Status(StatusCode.OK))
             for series in resp.data:
                 if not series.aggregated_datapoints:
                     continue

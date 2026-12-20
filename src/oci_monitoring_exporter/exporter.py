@@ -7,7 +7,6 @@ that refreshes that collector and records the exporter's own OTLP metrics.
 
 import logging
 import re
-import time
 from threading import Lock
 
 from opentelemetry import trace
@@ -17,7 +16,6 @@ from prometheus_client.registry import Collector
 
 from .config import Config
 from .oci_client import OCIMonitoringClient, Datapoint
-from .telemetry import Metrics
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -89,12 +87,10 @@ class Exporter:
         cfg: Config,
         oci_client: OCIMonitoringClient,
         collector: OCIMetricsCollector,
-        app_metrics: Metrics | None = None,
     ):
         self._cfg = cfg
         self._oci = oci_client
         self._collector = collector
-        self._metrics = app_metrics
 
     def poll(self) -> list[Datapoint]:
         """Query OCI for every configured query and refresh the collector."""
@@ -111,6 +107,8 @@ class Exporter:
             cycle.set_attribute("failed_queries", failed)
             if failed:
                 cycle.set_status(Status(StatusCode.ERROR, f"{failed} query(ies) failed"))
+            else:
+                cycle.set_status(Status(StatusCode.OK))
         logger.info(
             "poll cycle complete: %d datapoint(s) from %d query(ies)",
             len(collected), len(self._cfg.queries),
@@ -118,23 +116,17 @@ class Exporter:
         return collected
 
     def _poll_query(self, query, collected: list[Datapoint]) -> bool:
-        """Poll one query, record its metrics and span; True when it succeeded."""
-        start = time.monotonic()
-        outcome = "ok"
+        """Poll one query inside its span; True when it succeeded."""
+        succeeded = True
         with tracer.start_as_current_span(
             "oci_exporter.namespace.poll", attributes={"namespace": query.namespace}
         ) as span:
             try:
                 collected.extend(self._oci.summarize(query))
+                span.set_status(Status(StatusCode.OK))
             except Exception as e:
-                outcome = "error"
+                succeeded = False
                 span.record_exception(e)
                 span.set_status(Status(StatusCode.ERROR, str(e)))
                 logger.error("poll failed for namespace %s: %s", query.namespace, e)
-            finally:
-                if self._metrics:
-                    self._metrics.poll_total.add(1, {"namespace": query.namespace, "outcome": outcome})
-                    self._metrics.poll_duration.record(
-                        time.monotonic() - start, {"namespace": query.namespace}
-                    )
-        return outcome == "ok"
+        return succeeded

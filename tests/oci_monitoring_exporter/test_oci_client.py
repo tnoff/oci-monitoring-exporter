@@ -5,6 +5,7 @@ import logging
 from types import SimpleNamespace
 
 import pytest
+from opentelemetry.trace import StatusCode
 
 from src.oci_monitoring_exporter import oci_client as oci_client_mod
 from src.oci_monitoring_exporter.config import MetricQuery
@@ -232,3 +233,18 @@ def test_resource_principal_logs_no_secrets(make_config, monkeypatch, tmp_path, 
     with caplog.at_level(logging.DEBUG):
         OCIMonitoringClient(make_config(oci_auth="resource_principal"))
     assert "SECRET" not in caplog.text
+
+
+def test_the_oci_call_span_is_ok_on_success_and_error_when_the_call_raises(make_config, finished_spans):
+    q = MetricQuery(compartment_id="ocid.c", namespace="oci_computeagent", metric_names=["CPUUtilization"])
+    OCIMonitoringClient(make_config(), client=_FakeMonitoringClient([[]])).summarize(q)
+
+    class _Failing:
+        def summarize_metrics_data(self, compartment_id, summarize_metrics_data_details):
+            raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        OCIMonitoringClient(make_config(), client=_Failing()).summarize(q)
+
+    statuses = [span.status.status_code for span in finished_spans()]
+    assert statuses == [StatusCode.OK, StatusCode.ERROR]

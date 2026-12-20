@@ -1,7 +1,12 @@
 """Shared fixtures for the exporter test suite."""
 
 import pytest
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+from src.oci_monitoring_exporter import exporter as exporter_mod
+from src.oci_monitoring_exporter import oci_client as oci_client_mod
 from src.oci_monitoring_exporter.config import Config, MetricQuery
 
 
@@ -38,3 +43,14 @@ def make_config(sample_query):
         return Config(**base)
 
     return _make
+
+
+@pytest.fixture
+def finished_spans(monkeypatch):
+    """The spans the exporter ends, captured on a private provider so the global one is left alone."""
+    memory = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(memory))
+    for module in (exporter_mod, oci_client_mod):
+        monkeypatch.setattr(module, "tracer", provider.get_tracer("test"))
+    return memory.get_finished_spans
