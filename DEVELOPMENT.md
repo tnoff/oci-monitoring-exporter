@@ -101,8 +101,9 @@ deploy. Nothing here is applied by hand.
 
 - `dashboards/oci-exporter.json` is the dashboard as plain JSON. `kustomization.yaml` wraps it in a ConfigMap, and
   `nameref.yaml` makes kustomize follow the ConfigMap's hashed name into the dashboard resource.
-- `alerts/oci-monitoring-exporter.yaml` has the Poll Stalled, Poll Errors and Span Success Rate Low rules. They read the collector's span
-  metrics (`traces_span_metrics_calls` for `oci_exporter.namespace.poll`), not the exporter's own counters.
+- `alerts/oci-monitoring-exporter.yaml` has the Poll Stalled, Poll Errors and Span Success Rate Low rules. They read
+  the collector's span metrics (`traces_span_metrics_calls`): Poll Stalled and Poll Errors for
+  `oci_exporter.namespace.poll`, Span Success Rate Low for every span the exporter emits.
 - `lint.yaml` tells `observability-lint` that the collector produces span metrics.
 
 Check a change before pushing: `pip install "git+https://github.com/tnoff/observability-lint@v0.4.0"`, then
