@@ -1,6 +1,10 @@
 # The poll alerts, moved from tnoff/docker-apps (monitoring/grafana/rules.yaml). They read the collector's span
 # metrics for oci_exporter.namespace.poll instead of the exporter's own oci_exporter_poll_total counter: a span
 # that ends with Error status is a failed poll, any other is a successful one.
+#
+# The uids are new on purpose (<repo>-<name>), not the old oci-exporter-poll-* ones. A uid that exists as a
+# file-provisioned rule cannot be created through the API, and a deleteRules tombstone for a uid that comes back
+# would delete the live rule at every Grafana restart. The old rules are removed in docker-apps once these are live.
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaAlertRuleGroup
 metadata:
@@ -13,7 +17,7 @@ spec:
     matchLabels:
       dashboards: grafana
   rules:
-    - uid: oci-exporter-poll-stalled
+    - uid: oci-monitoring-exporter-poll-stalled
       title: OCI Exporter Poll Stalled
       condition: C
       for: 5m
@@ -54,7 +58,7 @@ spec:
                 query: {params: [C]}
                 reducer: {type: last, params: []}
                 type: query
-    - uid: oci-exporter-poll-errors
+    - uid: oci-monitoring-exporter-poll-errors
       title: OCI Exporter Poll Errors
       condition: C
       for: 0s
