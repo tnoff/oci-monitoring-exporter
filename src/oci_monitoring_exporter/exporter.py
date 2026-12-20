@@ -111,6 +111,8 @@ class Exporter:
             cycle.set_attribute("failed_queries", failed)
             if failed:
                 cycle.set_status(Status(StatusCode.ERROR, f"{failed} query(ies) failed"))
+            else:
+                cycle.set_status(Status(StatusCode.OK))
         logger.info(
             "poll cycle complete: %d datapoint(s) from %d query(ies)",
             len(collected), len(self._cfg.queries),
@@ -126,6 +128,7 @@ class Exporter:
         ) as span:
             try:
                 collected.extend(self._oci.summarize(query))
+                span.set_status(Status(StatusCode.OK))
             except Exception as e:
                 outcome = "error"
                 span.record_exception(e)
