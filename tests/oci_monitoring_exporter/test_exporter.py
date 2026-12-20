@@ -1,5 +1,7 @@
 """Tests for the Prometheus exposition layer + poll cycle."""
 
+from opentelemetry.trace import StatusCode
+
 from src.oci_monitoring_exporter.config import MetricQuery
 from src.oci_monitoring_exporter.exporter import (
     Exporter,
@@ -82,3 +84,25 @@ def test_poll_survives_query_error(make_config, sample_query):
 
     # The bad query is swallowed; poll returns no datapoints rather than raising.
     assert exporter.poll() == []
+
+
+def test_successful_spans_end_with_status_ok(make_config, sample_query, finished_spans):
+    exporter = Exporter(make_config(queries=[sample_query]), _FakeOCI([]), OCIMetricsCollector())
+
+    exporter.poll()
+
+    spans = {span.name: span for span in finished_spans()}
+    assert set(spans) == {"oci_exporter.poll", "oci_exporter.namespace.poll"}
+    assert all(span.status.status_code is StatusCode.OK for span in spans.values())
+
+
+def test_a_failed_query_is_an_error_span_and_fails_the_cycle(make_config, sample_query, finished_spans):
+    exporter = Exporter(
+        make_config(queries=[sample_query]), _FakeOCI([], raise_for="oci_computeagent"), OCIMetricsCollector()
+    )
+
+    exporter.poll()
+
+    spans = {span.name: span for span in finished_spans()}
+    assert spans["oci_exporter.namespace.poll"].status.status_code is StatusCode.ERROR
+    assert spans["oci_exporter.poll"].status.status_code is StatusCode.ERROR
