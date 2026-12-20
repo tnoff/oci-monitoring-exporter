@@ -6,6 +6,13 @@ file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-20
+
+### Changed
+
+- The exporter no longer emits its own `oci_exporter_poll_total` and `oci_exporter_poll_duration_seconds` OTLP metrics. Poll health is read from the span metrics the collector derives from its traces instead (`traces_span_metrics_calls` for `oci_exporter.namespace.poll` and `traces_span_metrics_duration_*` for `oci_exporter.oci.summarize`), which is what its alerts and dashboard already use. The per-namespace label on those two series is gone with them. The Prometheus series it re-exposes on `/metrics` are unchanged, and `OTLP_METRICS_ENABLED` is still read but nothing emits through it.
+- The exporter's spans now end with status `OK` when they succeed (the poll cycle, each namespace poll and each OCI call) instead of the default `UNSET`; failures are still `ERROR`. This makes a successful span distinguishable from one that never recorded a result, and matches how discord-bot marks success. Its `Poll Stalled` alert now counts any span that is not an error as a success, so it works with either status.
+
 ## [0.2.31] - 2026-12-19
 
 ### Changed
