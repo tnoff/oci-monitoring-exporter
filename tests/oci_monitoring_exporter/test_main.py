@@ -107,7 +107,6 @@ def test_serve_starts_and_serves(make_config):
 def _patch_main_deps(monkeypatch, cfg, oci_client_factory):
     monkeypatch.setattr(main_mod.Config, "from_env", staticmethod(lambda: cfg))
     monkeypatch.setattr(main_mod, "setup_telemetry", lambda c: (None, None, None))
-    monkeypatch.setattr(main_mod, "create_metrics", lambda mp: None)
     monkeypatch.setattr(main_mod, "OCIMonitoringClient", oci_client_factory)
 
 
