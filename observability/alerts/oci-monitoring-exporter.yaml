@@ -1,0 +1,97 @@
+# The poll alerts, moved from tnoff/docker-apps (monitoring/grafana/rules.yaml). They read the collector's span
+# metrics for oci_exporter.namespace.poll instead of the exporter's own oci_exporter_poll_total counter: a span
+# that ends with Error status is a failed poll, any other is a successful one.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: oci-monitoring-exporter
+spec:
+  name: oci-monitoring-exporter
+  folderRef: oci-monitoring-exporter
+  interval: 1m
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  rules:
+    - uid: oci-exporter-poll-stalled
+      title: OCI Exporter Poll Stalled
+      condition: C
+      for: 5m
+      # No series at all means the exporter is not polling, which is what this rule is for.
+      noDataState: Alerting
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: oci-monitoring-exporter has made no successful poll in 15m
+        description: >-
+          No successful OCI Monitoring poll cycle was recorded. Check the exporter pod and its rpst sidecar logs
+          first (RPST exchange failed lines), then the k8s-workloads trust and the hosted JWKS.
+      data:
+        - refId: A
+          datasourceUid: mimir
+          relativeTimeRange: {from: 900, to: 0}
+          model:
+            refId: A
+            datasource: {type: prometheus, uid: mimir}
+            editorMode: code
+            instant: true
+            range: false
+            expr: >-
+              1 - clamp_max(sum(increase(traces_span_metrics_calls{service_name="oci-monitoring-exporter",
+              span_name="oci_exporter.namespace.poll", status_code="STATUS_CODE_UNSET"}[15m])) or vector(0), 1)
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    - uid: oci-exporter-poll-errors
+      title: OCI Exporter Poll Errors
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: oci-monitoring-exporter polls are failing
+        description: >-
+          More than 3 poll errors in 15 minutes. If it started suddenly the resource-principal policy
+          (k8s-workload-oci-monitoring-exporter) or the token is the likely cause; the exporter logs the OCI
+          status code.
+      data:
+        - refId: A
+          datasourceUid: mimir
+          relativeTimeRange: {from: 900, to: 0}
+          model:
+            refId: A
+            datasource: {type: prometheus, uid: mimir}
+            editorMode: code
+            instant: true
+            range: false
+            expr: >-
+              sum(increase(traces_span_metrics_calls{service_name="oci-monitoring-exporter",
+              span_name="oci_exporter.namespace.poll", status_code="STATUS_CODE_ERROR"}[15m])) or vector(0)
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [3]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query

@@ -90,7 +90,23 @@ src/oci_monitoring_exporter/
   oci_client.py  OCI Monitoring SDK wrapper + MQL builder (`summarize()` reads the latest datapoint per series)
   exporter.py    Prometheus collector + poll cycle
   main.py        HTTP server (/metrics + /healthz), poll loop, signal handling
+observability/   the Grafana folder, dashboard and alert rules, applied by Flux (see below)
 ```
+
+## Dashboards and alert rules
+
+`observability/` holds the exporter's dashboard and its two poll alerts as Grafana Operator resources. Flux applies
+the folder from `main` into the `monitoring` namespace of the cluster (tnoff/docker-apps#2341), so a merge is the
+deploy. Nothing here is applied by hand.
+
+- `dashboards/oci-exporter.json` is the dashboard as plain JSON. `kustomization.yaml` wraps it in a ConfigMap, and
+  `nameref.yaml` makes kustomize follow the ConfigMap's hashed name into the dashboard resource.
+- `alerts/oci-monitoring-exporter.yaml` has the Poll Stalled and Poll Errors rules. They read the collector's span
+  metrics (`traces_span_metrics_calls` for `oci_exporter.namespace.poll`), not the exporter's own counters.
+- `lint.yaml` tells `observability-lint` that the collector produces span metrics.
+
+Check a change before pushing: `pip install "git+https://github.com/tnoff/observability-lint@v0.4.0"`, then
+`observability-lint check .` and `kubectl kustomize observability`. CI runs both.
 
 ## Workflows
 
@@ -99,7 +115,8 @@ Three files in `.github/workflows/`, plus the fleet failure notifier:
 - `ci.yml` runs on pull requests. The `CI result` job is the one the branch ruleset requires. Which jobs run
   depends on the files changed: the tests when `src/`, `tests/`, `pyproject.toml`, `tox.ini`, `.pylintrc*` or
   `.github/` change; the image build when the Dockerfile, `pyproject.toml` or `src/` change; the workflow contracts
-  check when `.github/` changes. The secret scan always runs. The lists are in the `changes` job, so a new top-level
+  check when `.github/` changes; the observability check when `observability/`, `telemetry.yaml` or `.github/`
+  change. The secret scan always runs. The lists are in the `changes` job, so a new top-level
   source directory has to be added there.
 - `cd.yml` runs on pushes to `main`: the release, the image push and docker-apps bump (when `VERSION` and an image
   input changed), the mirror, the docs, and a tox cache re-warm when `pyproject.toml` or `tox.ini` changed.

@@ -50,6 +50,13 @@ suite emits differs from the file. After changing an instrument, a label or a lo
 only appear if a test drives them through the real `create_metrics()`, as `test_telemetry_contract.py` does.
 The Prometheus series on `/metrics` are a different surface and are not covered.
 
+## Dashboards and alert rules
+
+`observability/` is what Flux applies to Grafana; see [DEVELOPMENT.md](DEVELOPMENT.md#dashboards-and-alert-rules).
+Queries there are checked against `telemetry.yaml` by `observability-lint`, so a renamed span or label in the
+exporter needs the rules and panels updated in the same PR. A rule's `uid` is its identity in Grafana: renaming
+one deletes the old rule and loses its history.
+
 ## Tests
 
 `tox` runs pytest + pylint + bandit across py3.13 / py3.14 / py3.15. pylint is expected

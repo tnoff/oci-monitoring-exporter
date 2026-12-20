@@ -1,0 +1,24 @@
+# What Flux applies from this repo (see tnoff/docker-apps#2341). The Grafana Operator turns these resources into a
+# folder, a dashboard and two alert rules in the Grafana in the monitoring namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+configurations:
+  - nameref.yaml
+labels:
+  - pairs:
+      tnoff.dev/repo: oci-monitoring-exporter
+      tnoff.dev/service: oci-monitoring-exporter
+    includeSelectors: false
+resources:
+  - folder.yaml
+  - dashboard.yaml
+  - alerts/oci-monitoring-exporter.yaml
+configMapGenerator:
+  - name: oci-exporter-dashboard
+    options:
+      labels:
+        # Without this label the operator does not notice a ConfigMap change.
+        app.kubernetes.io/managed-by: grafana-operator
+    files:
+      - oci-exporter.json=dashboards/oci-exporter.json
