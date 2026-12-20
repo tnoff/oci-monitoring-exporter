@@ -95,13 +95,13 @@ observability/   the Grafana folder, dashboard and alert rules, applied by Flux 
 
 ## Dashboards and alert rules
 
-`observability/` holds the exporter's dashboard and its two poll alerts as Grafana Operator resources. Flux applies
+`observability/` holds the exporter's dashboard and its three alerts as Grafana Operator resources. Flux applies
 the folder from `main` into the `monitoring` namespace of the cluster (tnoff/docker-apps#2341), so a merge is the
 deploy. Nothing here is applied by hand.
 
 - `dashboards/oci-exporter.json` is the dashboard as plain JSON. `kustomization.yaml` wraps it in a ConfigMap, and
   `nameref.yaml` makes kustomize follow the ConfigMap's hashed name into the dashboard resource.
-- `alerts/oci-monitoring-exporter.yaml` has the Poll Stalled and Poll Errors rules. They read the collector's span
+- `alerts/oci-monitoring-exporter.yaml` has the Poll Stalled, Poll Errors and Span Success Rate Low rules. They read the collector's span
   metrics (`traces_span_metrics_calls` for `oci_exporter.namespace.poll`), not the exporter's own counters.
 - `lint.yaml` tells `observability-lint` that the collector produces span metrics.
 
