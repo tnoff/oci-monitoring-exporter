@@ -39,6 +39,7 @@ metrics:
     unit: '1'
 normalize:
   strip_logger_prefix: src.
+service: oci-monitoring-exporter
 spans:
   oci_exporter.namespace.poll:
     attributes:
