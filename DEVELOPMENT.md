@@ -106,7 +106,7 @@ deploy. Nothing here is applied by hand.
   `oci_exporter.namespace.poll`, Span Success Rate Low for every span the exporter emits.
 - `lint.yaml` tells `observability-lint` that the collector produces span metrics.
 
-Check a change before pushing: `pip install "git+https://github.com/tnoff/observability-lint@v0.4.0"`, then
+Check a change before pushing: `pip install "git+https://github.com/tnoff/observability-lint@v0.6.0"`, then
 `observability-lint check .` and `kubectl kustomize observability`. CI runs both.
 
 ## Workflows
