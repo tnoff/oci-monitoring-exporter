@@ -27,6 +27,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oci-exporter
+        __panelId__: "2"
         summary: oci-monitoring-exporter has made no successful poll in 15m
         description: >-
           No successful OCI Monitoring poll cycle was recorded. Check the exporter pod and its rpst sidecar logs
@@ -67,6 +69,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oci-exporter
+        __panelId__: "2"
         summary: oci-monitoring-exporter polls are failing
         description: >-
           More than 3 poll errors in 15 minutes. If it started suddenly the resource-principal policy
@@ -109,6 +113,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oci-exporter
+        __panelId__: "1"
         summary: oci-monitoring-exporter spans are failing
         description: >-
           Fewer than 95% of the exporter's spans ended without error over the last 15 minutes. Poll Errors counts
@@ -155,6 +161,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oci-exporter
+        __panelId__: "3"
         summary: oci-monitoring-exporter poll cycles are slow
         description: >-
           The p95 duration of the exporter's poll cycle (oci_exporter.poll) was over 10s for the last 30 minutes. It polls
