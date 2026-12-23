@@ -108,7 +108,7 @@ deploy. Nothing here is applied by hand.
   10s (the poll is every 60s and normally takes about a second), and stays quiet under 10 polls in the window.
 - `lint.yaml` tells `observability-lint` that the collector produces span metrics.
 
-Check a change before pushing: `pip install "git+https://github.com/tnoff/observability-lint@v0.6.0"`, then
+Check a change before pushing: `pip install "git+https://github.com/tnoff/observability-lint@v0.11.0"`, then
 `observability-lint check .` and `kubectl kustomize observability`. CI runs both.
 
 ## Workflows
