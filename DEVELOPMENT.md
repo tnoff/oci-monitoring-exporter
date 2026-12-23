@@ -95,15 +95,17 @@ observability/   the Grafana folder, dashboard and alert rules, applied by Flux 
 
 ## Dashboards and alert rules
 
-`observability/` holds the exporter's dashboard and its three alerts as Grafana Operator resources. Flux applies
+`observability/` holds the exporter's dashboard and its four alerts as Grafana Operator resources. Flux applies
 the folder from `main` into the `monitoring` namespace of the cluster (tnoff/docker-apps#2341), so a merge is the
 deploy. Nothing here is applied by hand.
 
 - `dashboards/oci-exporter.json` is the dashboard as plain JSON. `kustomization.yaml` wraps it in a ConfigMap, and
   `nameref.yaml` makes kustomize follow the ConfigMap's hashed name into the dashboard resource.
-- `alerts/oci-monitoring-exporter.yaml` has the Poll Stalled, Poll Errors and Span Success Rate Low rules. They read
+- `alerts/oci-monitoring-exporter.yaml` has the Poll Stalled, Poll Errors, Span Success Rate Low and Poll Slow rules. They read
   the collector's span metrics (`traces_span_metrics_calls`): Poll Stalled and Poll Errors for
-  `oci_exporter.namespace.poll`, Span Success Rate Low for every span the exporter emits.
+  `oci_exporter.namespace.poll`, Span Success Rate Low for every span the exporter emits. Poll Slow reads the duration
+  buckets (`traces_span_metrics_duration_bucket`) of `oci_exporter.poll`: it fires when the p95 over 30 minutes is over
+  10s (the poll is every 60s and normally takes about a second), and stays quiet under 10 polls in the window.
 - `lint.yaml` tells `observability-lint` that the collector produces span metrics.
 
 Check a change before pushing: `pip install "git+https://github.com/tnoff/observability-lint@v0.6.0"`, then
