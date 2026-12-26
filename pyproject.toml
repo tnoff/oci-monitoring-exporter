@@ -22,8 +22,8 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "bandit",
-    "pylint==4.2.0",
-    "tox==4.71.0",
+    "pylint==4.2.1",
+    "tox==4.71.1",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "pytest-mock==3.17.0",
