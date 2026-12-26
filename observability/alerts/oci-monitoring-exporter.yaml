@@ -26,6 +26,9 @@ spec:
       execErrState: KeepLast
       notificationSettings:
         receiver: Discord
+      labels:
+        system: monitoring
+        component: oci-monitoring-exporter
       annotations:
         __dashboardUid__: oci-exporter
         __panelId__: "2"
@@ -68,6 +71,9 @@ spec:
       execErrState: KeepLast
       notificationSettings:
         receiver: Discord
+      labels:
+        system: monitoring
+        component: oci-monitoring-exporter
       annotations:
         __dashboardUid__: oci-exporter
         __panelId__: "2"
@@ -112,6 +118,9 @@ spec:
       execErrState: KeepLast
       notificationSettings:
         receiver: Discord
+      labels:
+        system: monitoring
+        component: oci-monitoring-exporter
       annotations:
         __dashboardUid__: oci-exporter
         __panelId__: "1"
@@ -160,6 +169,9 @@ spec:
       execErrState: KeepLast
       notificationSettings:
         receiver: Discord
+      labels:
+        system: monitoring
+        component: oci-monitoring-exporter
       annotations:
         __dashboardUid__: oci-exporter
         __panelId__: "3"
