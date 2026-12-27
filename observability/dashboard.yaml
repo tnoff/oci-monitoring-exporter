@@ -4,7 +4,7 @@ metadata:
   name: oci-exporter
 spec:
   uid: oci-exporter
-  folderRef: oci-monitoring-exporter
+  folderRef: system-monitoring
   instanceSelector:
     matchLabels:
       dashboards: grafana
