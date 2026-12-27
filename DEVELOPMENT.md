@@ -78,7 +78,8 @@ environment variables (the Deployment sets `OTEL_EXPORTER_OTLP_ENDPOINT`,
 
 See [`config.example.yaml`](config.example.yaml). Each entry is one
 `(compartment, namespace, metric_names)` tuple with optional `resource_group`,
-`statistic` (default `mean`), and `interval` (default `1m`). A missing file
+`statistic` (default `mean`), `interval` (default `1m`), and `lookback_minutes` (default `15`;
+raise it for metrics OCI publishes sparsely, such as Object Storage, or the series drops out of `/metrics` between datapoints). A missing file
 starts the exporter with no queries (empty `/metrics`) rather than crash-looping.
 
 ## Layout

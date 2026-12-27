@@ -24,6 +24,8 @@ AUTH_API_KEY = "api_key"
 AUTH_RESOURCE_PRINCIPAL = "resource_principal"
 AUTH_MODES = (AUTH_API_KEY, AUTH_RESOURCE_PRINCIPAL)
 
+DEFAULT_LOOKBACK_MINUTES = 15
+
 
 @dataclass
 class MetricQuery:
@@ -42,6 +44,10 @@ class MetricQuery:
     statistic: str = "mean"
     # MQL window.
     interval: str = "1m"
+    # How far back to ask OCI for datapoints. Metrics OCI publishes sparsely
+    # (Object Storage sizes, about hourly) need a window wider than the default
+    # or most polls see nothing and the series vanishes from /metrics.
+    lookback_minutes: int = DEFAULT_LOOKBACK_MINUTES
 
     def __post_init__(self):
         if not self.compartment_id:
@@ -52,6 +58,10 @@ class MetricQuery:
             raise ValueError(f"metric query for {self.compartment_id} is missing 'namespace'")
         if not self.metric_names:
             raise ValueError(f"metric query for namespace '{self.namespace}' has no 'metric_names'")
+        if self.lookback_minutes <= 0:
+            raise ValueError(
+                f"metric query for namespace '{self.namespace}' needs a positive 'lookback_minutes'"
+            )
 
 
 @dataclass
@@ -144,6 +154,7 @@ def load_queries(path: str, default_compartment_id: str = "") -> list[MetricQuer
             resource_group: null
             statistic: mean
             interval: 1m
+            lookback_minutes: 15
 
     A missing file yields an empty list (the exporter starts, serves an empty
     ``/metrics``, and logs the gap) rather than crash-looping. Malformed
@@ -167,6 +178,7 @@ def load_queries(path: str, default_compartment_id: str = "") -> list[MetricQuer
                 resource_group=entry.get("resource_group") or None,
                 statistic=entry.get("statistic", "mean"),
                 interval=entry.get("interval", "1m"),
+                lookback_minutes=int(entry.get("lookback_minutes", DEFAULT_LOOKBACK_MINUTES)),
             )
         )
     return queries

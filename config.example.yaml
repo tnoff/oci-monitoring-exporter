@@ -30,3 +30,14 @@ queries:
       - KubernetesNodeCondition
     statistic: mean
     interval: 1m
+
+  # Object Storage bucket size. OCI publishes these about hourly, so widen the
+  # lookback or most polls find nothing and the series drops out of /metrics.
+  - compartment_id: ocid1.compartment.oc1..REPLACE_ME
+    namespace: oci_objectstorage
+    metric_names:
+      - StoredBytes
+      - ObjectCount
+    statistic: mean
+    interval: 5m
+    lookback_minutes: 180
