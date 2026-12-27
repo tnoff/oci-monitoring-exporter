@@ -7,7 +7,7 @@
   ],
   "editable": true,
   "graphTooltip": 0,
-  "description": "Health of the oci-monitoring-exporter itself: span success rate, poll cycles, OCI call latency, error spans and its logs. The per-node CPU and memory it re-exposes from OCI Monitoring are on the OCI Performance dashboard in tnoff/docker-apps.",
+  "description": "Health of the oci-monitoring-exporter itself: span success rate, poll cycles, OCI call latency, error spans and its logs. The series it exports from OCI Monitoring are counted here; the per-node CPU and memory they carry are on the OCI Performance dashboard in tnoff/docker-apps, and its pod, memory and CPU against limits are on the Monitoring System dashboard in the same folder.",
   "refresh": "",
   "schemaVersion": 42,
   "time": {
@@ -285,6 +285,110 @@
           },
           "expr": "{service_name=\"oci-monitoring-exporter\"} | severity_text=~\"WARN|ERROR|FATAL\"",
           "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Series exported",
+      "description": "Series of each oci_monitoring_* metric family the exporter hands to Mimir. These are what the OKE node alerts (OKE Node Memory High, Default Pool CPU High, Ready Nodes Low and the rest, in tnoff/docker-apps) read, so a family that drops to zero means those alerts have gone blind. Alert: OCI Exporter Output Missing.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "count by (__name__) ({__name__=~\"oci_monitoring_.*\"})",
+          "legendFormat": "{{__name__}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "OCI call errors",
+      "description": "Spans that ended with Error status, by span: a failed SummarizeMetricsData call (oci_exporter.oci.summarize), the namespace poll that contained it, and the whole cycle. The span metrics have no namespace dimension; the Error Spans table above names the query. Alert: OCI Exporter Poll Errors.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum by (span_name) (increase(traces_span_metrics_calls{service_name=\"oci-monitoring-exporter\", status_code=\"STATUS_CODE_ERROR\"}[$__rate_interval])) or vector(0)",
+          "legendFormat": "{{span_name}}",
+          "range": true
         }
       ]
     }
