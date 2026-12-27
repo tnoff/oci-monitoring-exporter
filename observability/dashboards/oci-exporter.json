@@ -292,7 +292,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Series exported",
-      "description": "Series of each oci_monitoring_* metric family the exporter hands to Mimir. These are what the OKE node alerts (OKE Node Memory High, Default Pool CPU High, Ready Nodes Low and the rest, in tnoff/docker-apps) read, so a family that drops to zero means those alerts have gone blind. Alert: OCI Exporter Output Missing.",
+      "description": "Series of each oci_monitoring_* metric family the exporter hands to Mimir. These are what the OKE node alerts (OKE Node Memory High, Default Pool CPU High, Ready Nodes Low and the rest, in tnoff/docker-apps) read, so a family that drops to zero means those alerts have gone blind (the objectstorage_* families are the bucket sizes, not read by any alert yet). Alert: OCI Exporter Output Missing, for all five families.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
