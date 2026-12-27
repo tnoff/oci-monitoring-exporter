@@ -41,8 +41,8 @@ returns. For example `oci_computeagent` / `CpuUtilization` is
 Labels are the OCI dimension keys as returned (`resourceId`,
 `resourceDisplayName`, `nodePoolId`, `nodeCondition`, …); where series of one
 metric carry differing dimensions the label set is their union, with missing
-values empty. Only the newest datapoint per series from a 15-minute lookback
-window is exposed.
+values empty. Only the newest datapoint per series from the lookback window is
+exposed (15 minutes unless a query sets `lookback_minutes`).
 
 The exporter's own telemetry is sent over OTLP when `OTLP_METRICS_ENABLED` /
 `OTLP_LOGS_ENABLED` / `OTLP_TRACES_ENABLED` are on. Traces are one `oci_exporter.poll`

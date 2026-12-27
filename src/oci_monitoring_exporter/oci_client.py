@@ -15,12 +15,6 @@ from .config import AUTH_RESOURCE_PRINCIPAL, Config, MetricQuery
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
 
-# How far back to ask OCI for datapoints. OCI Monitoring aggregates to a
-# 1-minute minimum and a query window must be wider than the metric interval,
-# so a few minutes covers a [1m]/[5m] window with margin; we keep only the
-# newest datapoint per series regardless.
-_LOOKBACK_MINUTES = 15
-
 
 @dataclass
 class Datapoint:
@@ -107,8 +101,10 @@ class OCIMonitoringClient:
         :class:`Datapoint` carrying the OCI dimensions (``resourceId``,
         ``region``, …) as labels.
         """
+        # The window must be wider than the metric interval; we keep only the
+        # newest datapoint per series regardless of how far back it reaches.
         end = datetime.datetime.now(datetime.timezone.utc)
-        start = end - datetime.timedelta(minutes=_LOOKBACK_MINUTES)
+        start = end - datetime.timedelta(minutes=query.lookback_minutes)
         results: list[Datapoint] = []
         for metric_name in query.metric_names:
             mql = build_mql(metric_name, query)

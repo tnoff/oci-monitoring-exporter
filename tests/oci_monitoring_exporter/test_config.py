@@ -56,6 +56,11 @@ def test_invalid_port_rejected(make_config, port):
         make_config(metrics_port=port)
 
 
+def test_nonpositive_lookback_rejected():
+    with pytest.raises(ValueError, match="lookback_minutes"):
+        MetricQuery(compartment_id="ocid", namespace="oci_oke", metric_names=["X"], lookback_minutes=0)
+
+
 def test_nonpositive_interval_rejected(make_config):
     with pytest.raises(ValueError, match="POLL_INTERVAL_SECONDS"):
         make_config(poll_interval_seconds=0)
@@ -87,6 +92,7 @@ def test_load_queries_parses_yaml(tmp_path):
             resource_group: web
             statistic: sum
             interval: 5m
+            lookback_minutes: 180
     """))
 
     queries = load_queries(str(f))
@@ -97,6 +103,8 @@ def test_load_queries_parses_yaml(tmp_path):
     assert queries[1].resource_group == "web"
     assert queries[1].statistic == "sum"
     assert queries[1].interval == "5m"
+    assert queries[0].lookback_minutes == 15
+    assert queries[1].lookback_minutes == 180
 
 
 def test_load_queries_default_compartment_fills_missing_only(tmp_path):

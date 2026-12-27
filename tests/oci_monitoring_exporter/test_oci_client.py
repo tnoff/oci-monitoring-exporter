@@ -45,7 +45,10 @@ class _FakeMonitoringClient:
 
     def summarize_metrics_data(self, compartment_id, summarize_metrics_data_details):
         d = summarize_metrics_data_details
-        self.calls.append(SimpleNamespace(compartment_id=compartment_id, query=d.query, namespace=d.namespace))
+        self.calls.append(SimpleNamespace(
+            compartment_id=compartment_id, query=d.query, namespace=d.namespace,
+            window=d.end_time - d.start_time,
+        ))
         data = self._responses.pop(0) if self._responses else []
         return SimpleNamespace(data=data)
 
@@ -73,6 +76,18 @@ def test_summarize_flattens_newest_datapoint(make_config):
     assert out[0].metric_name == "CpuUtilization"  # OCI's returned name, not the queried casing
     assert fake.calls[0].compartment_id == "ocid.c"
     assert fake.calls[0].query == "CPUUtilization[1m].mean()"
+
+
+def test_summarize_window_follows_query_lookback(make_config):
+    fake = _FakeMonitoringClient([[], []])
+    client = OCIMonitoringClient(make_config(), client=fake)
+    default = MetricQuery(compartment_id="c", namespace="oci_oke", metric_names=["X"])
+    wide = MetricQuery(compartment_id="c", namespace="oci_objectstorage", metric_names=["X"], lookback_minutes=180)
+
+    client.summarize(default)
+    client.summarize(wide)
+
+    assert [c.window for c in fake.calls] == [datetime.timedelta(minutes=15), datetime.timedelta(minutes=180)]
 
 
 def test_summarize_iterates_metrics_and_skips_empty_series(make_config):
