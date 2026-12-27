@@ -233,9 +233,8 @@ spec:
           Mimir has no oci_monitoring_{{ $labels.family }} series from the last 15 minutes. The CPU, memory and node
           condition series are what the OKE node alerts in tnoff/docker-apps read (Default Pool CPU High, Node Memory High
           and Suspiciously Low, Ready Nodes Low), and an empty result reads as healthy there, so while one of them is
-          missing those alerts cannot fire. The objectstorage_* series are the bucket sizes and object counts; nothing
-          alerts on them yet, but they are what a bucket size alert will read. The poll
-          alerts say whether the exporter is running; this one says whether anything it was meant to export arrived. If
+          missing those alerts cannot fire. The objectstorage_* series are the bucket sizes and object counts; the Bucket
+          Too Large alerts in tnoff/docker-apps read the sizes. The poll alerts say whether the exporter is running; this one says whether anything it was meant to export arrived. If
           the others are quiet: the exporter's queries in its config (a metric or namespace renamed or removed on the OCI
           side), the IAM policy that lets its identity read the metric (a policy change shows as a failed call on the
           OCI call errors panel), then the collector's scrape of the exporter (otelcol_receiver_* and the stateful
