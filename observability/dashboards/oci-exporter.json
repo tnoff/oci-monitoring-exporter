@@ -280,7 +280,7 @@
       "description": "WARN and above from the exporter (Loki).",
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "gridPos": {
         "h": 8,
@@ -298,7 +298,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "{service_name=\"oci-monitoring-exporter\"} | severity_text=~\"WARN|ERROR|FATAL\"",
           "queryType": "range"
