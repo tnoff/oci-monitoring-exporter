@@ -37,20 +37,34 @@
   "links": [],
   "panels": [
     {
-      "id": 1,
-      "type": "stat",
-      "title": "Span success rate",
-      "description": "Share of the exporter's spans that did not end in error (poll cycles, per-namespace polls and OCI calls, from span metrics). The Span Success Rate Low alert fires below 95% over 15 minutes.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
+      "description": "Share of the exporter's spans that did not end in error (poll cycles, per-namespace polls and OCI calls, from span metrics). The Span Success Rate Low alert fires below 95% over 15 minutes.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
-          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0.9
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -68,24 +82,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
+          "unit": "percentunit",
+          "max": 1,
+          "decimals": 2
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -95,17 +115,14 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "range": true,
+          "legendFormat": "success rate",
           "expr": "sum(rate(traces_span_metrics_calls{service_name=\"oci-monitoring-exporter\", status_code!=\"STATUS_CODE_ERROR\"}[5m])) / sum(rate(traces_span_metrics_calls{service_name=\"oci-monitoring-exporter\"}[5m]))",
-          "legendFormat": "success rate"
+          "range": true,
+          "instant": false
         }
       ],
-      "gridPos": {
-        "h": 8,
-        "w": 6,
-        "x": 0,
-        "y": 0
-      }
+      "title": "Span success rate",
+      "type": "timeseries"
     },
     {
       "id": 2,
