@@ -189,6 +189,11 @@ def test_oci_auth_invalid_rejected(monkeypatch):
         # does not catch as a configuration error.
         ("- namespace: oci_oke\n", "must be a mapping"),
         ("queries:\n  - oci_oke\n", "must be a mapping"),
+        # A falsy non-mapping root must not be mistaken for an empty file.
+        ("[]\n", "must be a mapping"),
+        ("0\n", "must be a mapping"),
+        # Syntax errors are configuration errors too, not a yaml traceback.
+        ("queries: [unclosed\n", "not valid YAML"),
     ],
 )
 def test_load_queries_rejects_malformed_entries(tmp_path, yaml_text, match):
@@ -196,3 +201,10 @@ def test_load_queries_rejects_malformed_entries(tmp_path, yaml_text, match):
     f.write_text(yaml_text)
     with pytest.raises(ValueError, match=match):
         load_queries(str(f), "ocid1.compartment.oc1..default")
+
+
+@pytest.mark.parametrize("text", ["", "# only a comment\n"])
+def test_load_queries_empty_file_is_no_queries(tmp_path, text):
+    f = tmp_path / "queries.yaml"
+    f.write_text(text)
+    assert not load_queries(str(f), "ocid1.compartment.oc1..default")

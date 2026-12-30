@@ -27,6 +27,11 @@ AUTH_MODES = (AUTH_API_KEY, AUTH_RESOURCE_PRINCIPAL)
 DEFAULT_LOOKBACK_MINUTES = 15
 
 
+def _is_text(value) -> bool:
+    """True for a non-empty string; YAML hands back None, ints and lists for malformed values."""
+    return isinstance(value, str) and bool(value)
+
+
 @dataclass
 class MetricQuery:
     """One OCI Monitoring query — a ``(compartment, namespace, metrics)`` tuple.
@@ -56,30 +61,28 @@ class MetricQuery:
         # (→ MQL `.None()`), and `interval: 5` as an int (→ `Metric[5]`).
         # Malformed contents are documented to fail fast, so reject them here
         # with a ValueError main() can report as a configuration error.
-        if not isinstance(self.compartment_id, str) or not self.compartment_id:
+        if not _is_text(self.compartment_id):
             raise ValueError(
                 "metric query is missing 'compartment_id' (set it on the query or via OCI_COMPARTMENT_ID)"
             )
-        if not isinstance(self.namespace, str) or not self.namespace:
+        if not _is_text(self.namespace):
             raise ValueError(f"metric query for {self.compartment_id} is missing 'namespace'")
         if (
             not isinstance(self.metric_names, list)
             or not self.metric_names
-            or not all(isinstance(name, str) and name for name in self.metric_names)
+            or not all(_is_text(name) for name in self.metric_names)
         ):
             raise ValueError(
                 f"metric query for namespace '{self.namespace}' needs 'metric_names' "
                 "as a non-empty list of metric names"
             )
-        if self.resource_group is not None and (
-            not isinstance(self.resource_group, str) or not self.resource_group
-        ):
+        if self.resource_group is not None and not _is_text(self.resource_group):
             raise ValueError(
                 f"metric query for namespace '{self.namespace}' needs 'resource_group' as a string or null"
             )
         for field_name in ("statistic", "interval"):
             value = getattr(self, field_name)
-            if not isinstance(value, str) or not value:
+            if not _is_text(value):
                 raise ValueError(
                     f"metric query for namespace '{self.namespace}' needs '{field_name}' as a non-empty string"
                 )
@@ -193,7 +196,12 @@ def load_queries(path: str, default_compartment_id: str = "") -> list[MetricQuer
     if not os.path.exists(expanded):
         return []
     with open(expanded, "r", encoding="utf-8") as fh:
-        raw = yaml.safe_load(fh) or {}
+        try:
+            raw = yaml.safe_load(fh)
+        except yaml.YAMLError as exc:
+            raise ValueError(f"YAML config {path} is not valid YAML: {exc}") from exc
+    if raw is None:  # an empty file, or one holding only comments
+        raw = {}
     if not isinstance(raw, dict):
         raise ValueError("YAML config must be a mapping with a 'queries' list")
     entries = raw.get("queries", [])
