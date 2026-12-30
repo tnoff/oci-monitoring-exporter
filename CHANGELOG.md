@@ -6,6 +6,12 @@ file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3] - 2026-12-30
+
+### Changed
+
+- A malformed query in the YAML config is now rejected at startup as a configuration error (logged, exit 1) instead of misbehaving at poll time or raising an uncaught exception. This covers YAML syntax errors, a root or query entry that is not a mapping (including `[]` and `0`, which used to pass as an empty file), and mistyped fields: `metric_names` must be a list of strings (a bare string used to be iterated character by character), and `statistic`, `interval` and `resource_group` must be non-empty strings. `lookback_minutes` is no longer coerced with `int()`, so a quoted number such as `"180"`, a float or `true` is now rejected; write it as a plain integer.
+
 ## [0.3.2] - 2026-12-27
 
 ### Changed
