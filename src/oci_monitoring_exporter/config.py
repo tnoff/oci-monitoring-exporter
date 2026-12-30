@@ -50,15 +50,44 @@ class MetricQuery:
     lookback_minutes: int = DEFAULT_LOOKBACK_MINUTES
 
     def __post_init__(self):
-        if not self.compartment_id:
+        # Type-check as well as presence-check: YAML happily parses
+        # `metric_names: CpuUtilization` as a bare string (which summarize()
+        # would then iterate character by character), `statistic:` as None
+        # (→ MQL `.None()`), and `interval: 5` as an int (→ `Metric[5]`).
+        # Malformed contents are documented to fail fast, so reject them here
+        # with a ValueError main() can report as a configuration error.
+        if not isinstance(self.compartment_id, str) or not self.compartment_id:
             raise ValueError(
                 "metric query is missing 'compartment_id' (set it on the query or via OCI_COMPARTMENT_ID)"
             )
-        if not self.namespace:
+        if not isinstance(self.namespace, str) or not self.namespace:
             raise ValueError(f"metric query for {self.compartment_id} is missing 'namespace'")
-        if not self.metric_names:
-            raise ValueError(f"metric query for namespace '{self.namespace}' has no 'metric_names'")
-        if self.lookback_minutes <= 0:
+        if (
+            not isinstance(self.metric_names, list)
+            or not self.metric_names
+            or not all(isinstance(name, str) and name for name in self.metric_names)
+        ):
+            raise ValueError(
+                f"metric query for namespace '{self.namespace}' needs 'metric_names' "
+                "as a non-empty list of metric names"
+            )
+        if self.resource_group is not None and (
+            not isinstance(self.resource_group, str) or not self.resource_group
+        ):
+            raise ValueError(
+                f"metric query for namespace '{self.namespace}' needs 'resource_group' as a string or null"
+            )
+        for field_name in ("statistic", "interval"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value:
+                raise ValueError(
+                    f"metric query for namespace '{self.namespace}' needs '{field_name}' as a non-empty string"
+                )
+        if (
+            isinstance(self.lookback_minutes, bool)
+            or not isinstance(self.lookback_minutes, int)
+            or self.lookback_minutes <= 0
+        ):
             raise ValueError(
                 f"metric query for namespace '{self.namespace}' needs a positive 'lookback_minutes'"
             )
@@ -165,11 +194,15 @@ def load_queries(path: str, default_compartment_id: str = "") -> list[MetricQuer
         return []
     with open(expanded, "r", encoding="utf-8") as fh:
         raw = yaml.safe_load(fh) or {}
+    if not isinstance(raw, dict):
+        raise ValueError("YAML config must be a mapping with a 'queries' list")
     entries = raw.get("queries", [])
     if not isinstance(entries, list):
         raise ValueError("'queries' must be a list in the YAML config")
     queries = []
     for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("each entry in 'queries' must be a mapping in the YAML config")
         queries.append(
             MetricQuery(
                 compartment_id=entry.get("compartment_id") or default_compartment_id,
@@ -178,7 +211,10 @@ def load_queries(path: str, default_compartment_id: str = "") -> list[MetricQuer
                 resource_group=entry.get("resource_group") or None,
                 statistic=entry.get("statistic", "mean"),
                 interval=entry.get("interval", "1m"),
-                lookback_minutes=int(entry.get("lookback_minutes", DEFAULT_LOOKBACK_MINUTES)),
+                # No int() coercion: it would turn `true` into 1, truncate
+                # 15.9, and raise an uncaught TypeError on null. MetricQuery
+                # validates the type and raises ValueError instead.
+                lookback_minutes=entry.get("lookback_minutes", DEFAULT_LOOKBACK_MINUTES),
             )
         )
     return queries

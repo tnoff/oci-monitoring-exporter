@@ -170,3 +170,29 @@ def test_oci_auth_invalid_rejected(monkeypatch):
     monkeypatch.setenv("OCI_AUTH", "instance_principal")
     with pytest.raises(ValueError, match="OCI_AUTH must be one of api_key, resource_principal"):
         Config.from_env()
+
+
+@pytest.mark.parametrize(
+    ("yaml_text", "match"),
+    [
+        # A bare string would be iterated character by character at poll time.
+        ("queries:\n  - namespace: oci_oke\n    metric_names: CpuUtilization\n", "metric_names"),
+        ("queries:\n  - namespace: oci_oke\n    metric_names: [42]\n", "metric_names"),
+        # Null statistic / int interval would build invalid MQL (`.None()`, `[5]`).
+        ("queries:\n  - namespace: oci_oke\n    metric_names: [X]\n    statistic:\n", "statistic"),
+        ("queries:\n  - namespace: oci_oke\n    metric_names: [X]\n    interval: 5\n", "interval"),
+        ("queries:\n  - namespace: oci_oke\n    metric_names: [X]\n    resource_group: 5\n", "resource_group"),
+        # Null/bool lookback previously raised TypeError / silently became 1.
+        ("queries:\n  - namespace: oci_oke\n    metric_names: [X]\n    lookback_minutes:\n", "lookback_minutes"),
+        ("queries:\n  - namespace: oci_oke\n    metric_names: [X]\n    lookback_minutes: true\n", "lookback_minutes"),
+        # Non-mapping shapes previously raised AttributeError, which main()
+        # does not catch as a configuration error.
+        ("- namespace: oci_oke\n", "must be a mapping"),
+        ("queries:\n  - oci_oke\n", "must be a mapping"),
+    ],
+)
+def test_load_queries_rejects_malformed_entries(tmp_path, yaml_text, match):
+    f = tmp_path / "queries.yaml"
+    f.write_text(yaml_text)
+    with pytest.raises(ValueError, match=match):
+        load_queries(str(f), "ocid1.compartment.oc1..default")
