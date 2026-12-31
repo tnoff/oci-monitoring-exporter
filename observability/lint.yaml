@@ -2,3 +2,7 @@
 # traces_span_metrics_* series; this repo declares that so the lint checks the rules and panels below against it.
 span_metrics:
   enabled: true
+# Checks this folder's rules and manifest against catalog-info.yaml: a rule's component must be a Component that runs,
+# in the system the rule is labelled with and the system's folder (tnoff/docker-apps#2839). Findings are warnings.
+catalog:
+  enabled: true
