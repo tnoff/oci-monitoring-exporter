@@ -179,6 +179,20 @@ jobs:
       - name: Render
         run: helm template oci-monitoring-exporter chart -n monitoring -f chart/ci/test-values.yaml > "${RUNNER_TEMP}/rendered.yaml"
 
+      # values.schema.json has to reject what it exists to reject: a misspelled key (which Helm would otherwise ignore) and
+      # a number where a tag must be a string (an all-digit sha written without quotes).
+      - name: The values schema rejects a typo and a numeric tag
+        run: |
+          set -u
+          if helm template x chart -f chart/ci/test-values.yaml --set oci.regon=us-ashburn-1 > typo.log 2>&1; then
+            echo "::error::a misspelled value rendered"; exit 1
+          fi
+          grep -q "additional properties 'regon' not allowed" typo.log
+          if helm template x chart -f chart/ci/test-values.yaml --set image.tag=1234567 > tag.log 2>&1; then
+            echo "::error::a numeric image tag rendered"; exit 1
+          fi
+          grep -q "got number, want string" tag.log
+
       - name: Validate against the Kubernetes schemas
         run: >-
           docker run --rm -v "${RUNNER_TEMP}:/r:ro" iad.ocir.io/tnoff/ci-base-images:k8s-lint

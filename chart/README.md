@@ -9,5 +9,5 @@ sidecar's image tag and identity domain. Values with no safe default (`oci.regio
 fail the render when unset. The app name (`oci-monitoring-exporter`) is not a value: it is the catalog Component, the
 `kubernetes-id` label and the OTEL `service.name`.
 
-CI renders with `ci/test-values.yaml` (placeholders, not prod values). `Chart.yaml` versions are placeholders: the
+`values.schema.json` is checked by `helm lint`, `template` and the install: a misspelled key (which Helm would otherwise ignore), a number where a tag must be a string (an all-digit sha written without quotes), or a malformed region or URL fails the render. CI renders with `ci/test-values.yaml` (placeholders, not prod values). `Chart.yaml` versions are placeholders: the
 release packages with `--version` and `--app-version` so one number names the chart and the image it runs.
