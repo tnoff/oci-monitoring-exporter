@@ -1,0 +1,69 @@
+# Defaults. Structure (containers, probes, volumes, the sidecar wiring, security context, labels) is in the
+# templates; what follows is what an environment tunes. The environment (tnoff/docker-apps) sets these through the
+# HelmRelease, so nothing here is a prod value except where a comment says a default is deliberate.
+
+image:
+  repository: iad.ocir.io/tnoff/oci-monitoring-exporter
+  # Empty means the chart's appVersion, which CI sets to the tag of the image built with it.
+  tag: ""
+
+replicas: 1
+
+# The OCI policy (tnoff/terraform oci/) keys on namespace + this ServiceAccount name, and it must not be the namespace
+# default, so it is a value only so the environment can see it, not something to casually change.
+serviceAccountName: oci-monitoring-exporter
+
+nodeSelector: {}
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    cpu: 100m
+    memory: 128Mi
+
+exporter:
+  pollIntervalSeconds: 60
+  metricsPort: 9090
+
+oci:
+  region: ""
+  # The ConfigMap that supplies OCI_COMPARTMENT_ID to every query (created by tnoff/terraform apps/).
+  compartmentConfigMap:
+    name: oci-compartment
+    key: compartment-id
+
+otel:
+  endpoint: http://otel-collector.monitoring.svc.cluster.local:4318
+  environment: prod
+
+# The rpst sidecar (tnoff/oke-utilities): trades the pod's ServiceAccount token for an OCI resource principal token.
+# Its image tag is shared by every workload that runs it, so it is set by the environment, never here.
+rpst:
+  image:
+    repository: iad.ocir.io/tnoff/rpst_sidecar
+    tag: ""
+  # The identity domain URL: both the exchange endpoint (RPST_DOMAIN_URL) and the audience of the projected token.
+  domainUrl: ""
+  exchangeSecret: rpst-exchange-creds
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 250m
+      memory: 64Mi
+
+# Anything the chart does not expose: extra env for the exporter container, as a list of env entries.
+extraEnv: []
+
+# The exporter's queries file, verbatim: one entry per (namespace, metric_names) tuple to poll. The environment
+# supplies the real list; this is a minimal example.
+queries: |
+  queries:
+    - namespace: oci_computeagent
+      metric_names:
+        - CPUUtilization
+      statistic: mean
+      interval: 1m

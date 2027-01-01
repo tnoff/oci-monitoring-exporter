@@ -1,0 +1,8 @@
+# What chart CI renders with (helm lint, helm template | kubeconform). Not prod values: the environment-only
+# fields that have no default are set to placeholders.
+oci:
+  region: us-ashburn-1
+rpst:
+  image:
+    tag: test
+  domainUrl: https://example.identity.oraclecloud.com:443

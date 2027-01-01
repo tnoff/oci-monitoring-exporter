@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "exporter.name" . }}-queries
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ include "exporter.name" . }}
+data:
+  # Mounted at /etc/oci-monitoring-exporter/queries.yaml (QUERIES_FILE).
+  queries.yaml: |
+{{ .Values.queries | indent 4 }}

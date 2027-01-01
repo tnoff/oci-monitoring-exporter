@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "exporter.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ include "exporter.name" . }}
+spec:
+  selector:
+    app: {{ include "exporter.name" . }}
+  ports:
+    - name: metrics
+      port: {{ .Values.exporter.metricsPort }}
+      targetPort: metrics
+  clusterIP: None
