@@ -22,10 +22,11 @@ consumer for its own internal observability. Don't conflate the two:
 | `oci_client.py` | `OCIMonitoringClient` (SDK wrapper) + `build_mql()` + `summarize()`.|
 | `exporter.py`   | `OCIMetricsCollector` (Prometheus collector) + `Exporter.poll()`.           |
 | `main.py`       | HTTP server (`/metrics` + `/healthz`), poll loop, SIGTERM handling.         |
+| `chart/`        | Workload Helm chart; `observability/` is the second chart. Not Python.      |
 
 ## Conventions
 
-- **Config, not code.** The metric queries live in a YAML ConfigMap, never
+- **Config, not code.** The metric queries live in a YAML ConfigMap (the chart's `queries` value, set in docker-apps), never
   hardcoded in the readers. Coverage changes shouldn't require an image rebuild.
 - **No instance principals.** Auth is a traditional OCI user + API key
   (mounted from a k8s Secret, mirrors `security-scanner-read-bot`) by default
@@ -52,7 +53,7 @@ The Prometheus series on `/metrics` are a different surface and are not covered.
 
 ## Dashboards and alert rules
 
-`observability/` is what Flux applies to Grafana; see [DEVELOPMENT.md](DEVELOPMENT.md#dashboards-and-alert-rules).
+`observability/` is shipped as the observability Helm chart; see [DEVELOPMENT.md](DEVELOPMENT.md#dashboards-and-alert-rules).
 Queries there are checked against `telemetry.yaml` by `observability-lint`, so a renamed span or label in the
 exporter needs the rules and panels updated in the same PR. A rule's `uid` is its identity in Grafana: renaming
 one deletes the old rule and loses its history.
