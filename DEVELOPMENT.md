@@ -111,8 +111,9 @@ tag it runs.
 - `chart/ci/test-values.yaml` holds placeholder values for CI (not prod values). The `Helm chart` CI job runs
   `helm lint --strict`, renders with those values and checks the result with kubeconform. To do the same locally:
   `helm lint chart -f chart/ci/test-values.yaml --strict` and `helm template x chart -f chart/ci/test-values.yaml`.
-- A chart change needs a `VERSION` bump and a changelog fragment to reach the cluster, like code does. Moving
-  docker-apps' two pins to the new version is a manual pull request for now; an automatic one is planned.
+- A chart change needs a `VERSION` bump and a changelog fragment to reach the cluster, like code does. The release
+  then asks docker-apps to move its two pins: that opens a gated pull request (`bump-chart/oci-monitoring-exporter-<version>`),
+  and nothing deploys until it is merged.
 - The query format is the same file described in Query config below; `chart/values.yaml`'s `queries` is its default.
 
 ## Dashboards and alert rules
@@ -146,7 +147,7 @@ Three files in `.github/workflows/`, plus the fleet failure notifier:
   change. The secret scan always runs. The lists are in the `changes` job, so a new top-level
   source directory has to be added there.
 - `cd.yml` runs on pushes to `main`: the release, the image push (when an image input changed), the two Helm chart
-  pushes (on a release), the mirror, the docs, and a tox cache re-warm when `pyproject.toml` or `tox.ini` changed.
+  pushes and the docker-apps chart bump (on a release), the mirror, the docs, and a tox cache re-warm when `pyproject.toml` or `tox.ini` changed.
 - `scheduled.yml` runs weekly, and by hand from the Actions tab. The weekly run does Renovate, branch cleanup and
   a full tox run on every interpreter (the coverage report is kept as an artifact for 30 days, and a failure
   alerts like any other). A manual run does Renovate only, unless you tick branch cleanup or set `tox` to `cache`

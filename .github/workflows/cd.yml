@@ -5,7 +5,8 @@ name: CD
 # same commit, creates the GitHub release, and tells fleet-mirror to push the repo to its GitLab copy.
 #
 # It also builds and pushes the image (push-image), when an image input changed,
-# and on a release publishes the Helm charts at that version (publish-chart).
+# and on a release publishes the Helm charts at that version (publish-chart) and asks docker-apps to pin them
+# (trigger-chart-bump).
 #
 # This replaces release.yml's two-pass design (a fold run, then a tag run triggered by the fold push), mirror.yml
 # (which also fired on the tag push) and techdocs-publish.yml. A merge that cuts a release used to start two
@@ -199,6 +200,24 @@ jobs:
     secrets:
       oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
       oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+  # Asks docker-apps to move its two chart pins to the version just published. The PR it opens is the gate: nothing deploys
+  # until it merges. The image tag is the charts' appVersion, so this replaces the old image-pin dispatch. bump_source is a
+  # contract with the `bump-chart` job's map in tnoff/docker-apps .github/workflows/cd.yml.
+  trigger-chart-bump:
+    name: Trigger docker-apps chart bump
+    needs: [release, push-image, publish-chart]
+    if: ${{ !cancelled() && needs.publish-chart.result == 'success' }}
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@668f20e3a38b00dca6c4b9920ffbff822c6d3dac  # trigger-bump-dispatch-v1.2.0
+    with:
+      bump_source: oci-monitoring-exporter
+      event_type: bump-chart-pin
+      chart_version: ${{ needs.release.outputs.version }}
+      image: ${{ needs.push-image.outputs.image }}
+      image_tag: ${{ needs.push-image.outputs.secondary_tag }}
+    secrets:
+      app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
+      app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
 
   # Re-warms the .tox cache when its key changes. The key hashes the root pyproject.toml, each package's
   # pyproject.toml and tox.ini, and has no restore-keys fallback, so a merge that changes any of them leaves every

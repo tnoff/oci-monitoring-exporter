@@ -112,7 +112,7 @@ charts, both pushed to OCIR (`oci://iad.ocir.io/tnoff`) at the same `VERSION` by
 [tnoff/docker-apps](https://github.com/tnoff/docker-apps/tree/main/monitoring/oci-monitoring-exporter) runs them as two
 HelmReleases that pin a version, and holds what an environment tunes as chart values: the image tag, region, node
 selector, the sidecar's tag and identity domain, and the real `queries`. The chart owns the structure. A version bump there
-is a reviewed pull request, so a release reaches the cluster when that is merged, not when this repo is.
+is a reviewed pull request that the release opens by itself, so a release reaches the cluster when that is merged, not when this repo is.
 
 - It authenticates as a resource principal (`OCI_AUTH=resource_principal`): a
   native `rpst` sidecar exchanges the pod's ServiceAccount token for a short-lived
