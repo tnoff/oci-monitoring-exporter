@@ -4,7 +4,8 @@ name: CD
 # changelog fragments, pushes the fold commit with `[skip ci]` (so that push starts no second run), tags that
 # same commit, creates the GitHub release, and tells fleet-mirror to push the repo to its GitLab copy.
 #
-# It also builds and pushes the image and dispatches the docker-apps bump (push-image, trigger-bump), when an image input changed.
+# It also builds and pushes the image and dispatches the docker-apps bump (push-image, trigger-bump), when an image input changed,
+# and on a release publishes the Helm charts at that version (publish-chart).
 #
 # This replaces release.yml's two-pass design (a fold run, then a tag run triggered by the fold push), mirror.yml
 # (which also fired on the tag push) and techdocs-publish.yml. A merge that cuts a release used to start two
@@ -41,6 +42,8 @@ jobs:
       contents: write
     outputs:
       image: ${{ steps.scope.outputs.image }}
+      release: ${{ steps.scope.outputs.release }}
+      version: ${{ steps.version.outputs.version }}
       tox: ${{ steps.scope.outputs.tox }}
       docs: ${{ steps.scope.outputs.docs }}
     steps:
@@ -56,7 +59,8 @@ jobs:
       #
       #   image    Dockerfile or the files it copies changed: build and push the image, and ask docker-apps to bump its pin.
       #   tox      pyproject.toml or tox.ini changed: re-warm the .tox cache (its key hashes them).
-      #   release  VERSION changed: the merge is a release, so fold, tag and release it.
+      #   release  VERSION changed: the merge is a release, so fold, tag and release it. A release also builds the image
+      #            (even when no image input changed) and publishes the Helm charts at that version.
       #   docs     docs/, mkdocs.yml, catalog-info.yaml or a root page docs/ symlinks to (README, DEVELOPMENT, AGENTS, CONTRIBUTING) changed: publish the TechDocs.
       - name: Scope of the push
         id: scope
@@ -98,6 +102,11 @@ jobs:
             echo "release=${release}"
             echo "docs=${docs}"
           } >> "$GITHUB_OUTPUT"
+
+      # The version the charts are published at: VERSION at the merge commit (the fold commit only touches the changelog).
+      - name: Read the version
+        id: version
+        run: echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
 
       # The changelog App, not tnoff-ci: the only identity that may push the fold commit to a protected main
       # (tnoff/terraform#341). tag and mirror-dispatch use tnoff-ci.
@@ -144,7 +153,9 @@ jobs:
   push-image:
     name: Push image
     needs: release
-    if: ${{ !cancelled() && needs.release.outputs.image == 'true' }}
+    # A release builds the image even when no image input changed: the charts published with it name an image tag, and
+    # that tag must be this commit's.
+    if: ${{ !cancelled() && (needs.release.outputs.image == 'true' || needs.release.outputs.release == 'true') }}
     # Logs in to OCIR with a short-lived token from this job's GitHub OIDC identity, not a stored credential
     # (tnoff/terraform#180). OCI maps this repo's push to main to a user that may push only this repo's OCIR
     # repositories (terraform-admin ocir-pushers.tf); that trust is keyed on the push, not this file's name.
@@ -164,9 +175,11 @@ jobs:
       oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
       oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
 
+  # Only when an image input really changed: a chart-only release rebuilds the same image and has nothing to pin.
   trigger-bump:
     name: Trigger docker-apps bump
-    needs: push-image
+    needs: [release, push-image]
+    if: ${{ needs.push-image.result == 'success' && needs.release.outputs.image == 'true' }}
     uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7b7ef2b1483b83795dd17a267d544a754fc0110e  # trigger-bump-dispatch-v1.1.0
     with:
       bump_source: oci-monitoring-exporter
@@ -175,6 +188,31 @@ jobs:
     secrets:
       app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
       app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+
+  # Packages the workload chart (chart/) and the observability chart (observability/, rendered with kubectl kustomize)
+  # at VERSION and pushes both to OCIR, with the image tag built above as their appVersion. docker-apps pins the version.
+  # Same OIDC identity as the image push (tnoff/terraform oci/ocir-pushers.tf lists the two chart repositories).
+  publish-chart:
+    name: Publish Helm charts
+    needs: [release, push-image]
+    if: ${{ !cancelled() && needs.release.outputs.release == 'true' && needs.push-image.result == 'success' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: tnoff/github-workflows/.github/workflows/helm-push-oidc.yml@534a91b078e250623176d118fc843d49eaa6efd2  # helm-push-oidc-v1.0.0
+    with:
+      version: ${{ needs.release.outputs.version }}
+      app_version: ${{ needs.push-image.outputs.secondary_tag }}
+      chart_dir: chart
+      observability_dir: observability
+      observability_chart_name: oci-monitoring-exporter-observability
+      oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
+      oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
+      registry: ${{ vars.OCI_REGISTRY }}
+      namespace: ${{ vars.OCI_NAMESPACE }}
+    secrets:
+      oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
+      oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
 
   # Re-warms the .tox cache when its key changes. The key hashes the root pyproject.toml, each package's
   # pyproject.toml and tox.ini, and has no restore-keys fallback, so a merge that changes any of them leaves every
