@@ -6,6 +6,12 @@ file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.6] - 2027-01-01
+
+### Changed
+
+- The alert rules link to a runbook (`docs/RUNBOOK.md`) through a `runbook_url` annotation, so the Discord message and the Grafana rule page point at what to check first. No change to what the exporter does or to any alert's query or threshold.
+
 ## [0.3.5] - 2027-01-01
 
 ### Changed
