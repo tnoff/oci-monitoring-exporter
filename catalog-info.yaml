@@ -7,13 +7,18 @@
 # location this file was fetched from, so it is not written here. techdocs-ref is set below now
 # that mkdocs.yml + docs/ exist; the kubernetes / grafana annotations still assert targets that
 # don't exist yet, so they stay out until those plugins are wired up.
+#
+# Deployed as two Helm charts (chart/ and observability/) published at one version; docker-apps
+# pins that version in two HelmReleases (monitoring/oci-monitoring-exporter/release.yaml).
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: oci-monitoring-exporter
   description: >-
     Polls OCI Monitoring's SummarizeMetricsData API and re-exposes the latest datapoints
-    in Prometheus exposition format, which is how OCI-side metrics reach Mimir.
+    in Prometheus exposition format, which is how OCI-side metrics reach Mimir. The pod runs
+    the exporter next to an rpst sidecar, and ships as two Helm charts (the workload and its
+    dashboard and alert rules) released at one version.
   annotations:
     backstage.io/techdocs-ref: dir:.
 spec:
@@ -25,10 +30,13 @@ spec:
   # is built here, so the System membership has to be written on this side.
   system: monitoring
   consumesApis:
-    - api:default/image-bump
+    # A release publishes both charts and sends docker-apps a chart-bump dispatch, which opens
+    # the PR that deploys them. It no longer sends image bumps.
+    - api:default/chart-bump
   dependsOn:
     - component:default/otel-contract
-    # Runs next to the exporter in its pod and trades the pod's ServiceAccount token for the
+    # Runs in the exporter's pod as a second container (its tag is a value in docker-apps' release.yaml,
+    # not part of the chart) and trades the pod's ServiceAccount token for the
     # OCI session token the exporter signs with (OCI_AUTH=resource_principal; see
     # README.md, Authentication). The policy it is matched against is in terraform.
     - component:default/rpst-sidecar
