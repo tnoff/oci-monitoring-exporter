@@ -1,0 +1,10 @@
+apiVersion: v2
+# The chart is named for its OCIR repository (helm pushes to <registry>/<namespace>/<chart name>), so the name is
+# fixed by tnoff/terraform oci/oci.tf. The observability chart is built from ../observability by CI.
+name: oci-monitoring-exporter-chart
+description: "OCI Monitoring to Prometheus exporter: Deployment, Service, ConfigMap and ServiceAccount, with the rpst sidecar."
+type: application
+# Placeholders. CI packages with `--version <VERSION> --app-version <image tag>` so that one number names the chart
+# and the image it runs; neither is edited by hand.
+version: 0.0.0
+appVersion: "0.0.0"

@@ -26,6 +26,7 @@ jobs:
   #   image      Dockerfile, pyproject.toml, src/
   #   workflows  .github/
   #   observability  observability/, telemetry.yaml, .github/
+  #   chart      chart/, .github/
   #
   # This is an ALLOW-list: a path not named here runs nothing. So a new top-level source directory (a move to
   # src/, say) must be added to `tests` or its changes ship untested. The secret scan is not gated at all:
@@ -47,6 +48,7 @@ jobs:
       image: ${{ steps.filter.outputs.image }}
       workflows: ${{ steps.filter.outputs.workflows }}
       observability: ${{ steps.filter.outputs.observability }}
+      chart: ${{ steps.filter.outputs.chart }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -78,6 +80,7 @@ jobs:
           flag image '^(Dockerfile$|pyproject\.toml$|src/)'
           flag workflows '^\.github/'
           flag observability '^(observability/|telemetry\.yaml$|\.github/)'
+          flag chart '^(chart/|\.github/)'
 
   # Secret scan and workflow contracts in one job (composite actions, so one runner and one checkout).
   #
@@ -158,6 +161,29 @@ jobs:
       - name: Render what Flux applies
         run: kubectl kustomize observability > /dev/null
 
+  # The Helm chart (chart/): the workload manifests, shipped to docker-apps as an OCI chart (a later change adds the
+  # publish step). Lints it, renders it with the test values (no prod values here), and checks the render against the
+  # Kubernetes schemas with kubeconform from the prebuilt k8s-lint image (tnoff/ci-base-images, amd64).
+  chart:
+    name: Helm chart
+    needs: changes
+    if: needs.changes.outputs.chart == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Lint
+        run: helm lint --strict chart -f chart/ci/test-values.yaml
+
+      - name: Render
+        run: helm template oci-monitoring-exporter chart -n monitoring -f chart/ci/test-values.yaml > "${RUNNER_TEMP}/rendered.yaml"
+
+      - name: Validate against the Kubernetes schemas
+        run: >-
+          docker run --rm -v "${RUNNER_TEMP}:/r:ro" iad.ocir.io/tnoff/ci-base-images:k8s-lint
+          kubeconform -strict -summary -ignore-missing-schemas /r/rendered.yaml
+
   # Builds the Dockerfile and scans the result (docker-build-check does both in one job; it needs a Docker daemon, so
   # it stays a reusable-workflow call). This repo never PUSHES an image: the build check is the whole point.
   #
@@ -193,7 +219,7 @@ jobs:
     # This job always runs and its name never changes, so the ruleset requires exactly one context and the
     # jobs underneath stay free to change.
     if: always()
-    needs: [changes, checks, test, observability, build]
+    needs: [changes, checks, test, observability, chart, build]
     # 1 vCPU runner, listed at about a third of the per-minute rate: this job only reads a git diff or aggregates results (docker-apps#1872).
     runs-on: ubuntu-slim
     steps:
@@ -203,6 +229,7 @@ jobs:
           echo "checks:     ${{ needs.checks.result }}"
           echo "test:       ${{ needs.test.result }}"
           echo "observability: ${{ needs.observability.result }}"
+          echo "chart:      ${{ needs.chart.result }}"
           echo "build:      ${{ needs.build.result }}"
 
       - name: Fail if any job failed
@@ -212,6 +239,7 @@ jobs:
           needs.checks.result == 'failure' || needs.checks.result == 'cancelled' ||
           needs.test.result == 'failure' || needs.test.result == 'cancelled' ||
           needs.observability.result == 'failure' || needs.observability.result == 'cancelled' ||
+          needs.chart.result == 'failure' || needs.chart.result == 'cancelled' ||
           needs.build.result == 'failure' || needs.build.result == 'cancelled'
         run: |
           echo "::error::One or more CI jobs did not pass."

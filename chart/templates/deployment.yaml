@@ -1,0 +1,188 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "exporter.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ include "exporter.name" . }}
+    backstage.io/kubernetes-id: {{ include "exporter.name" . }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "exporter.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "exporter.name" . }}
+        # Permits egress to the otel-collector OTLP ports (4317/4318) per the monitoring namespace's
+        # otel-allow-pods NetworkPolicy: the exporter ships its own logs/metrics there.
+        otel.access: "enabled"
+    spec:
+      serviceAccountName: {{ .Values.serviceAccountName }}
+      automountServiceAccountToken: false
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # fsGroup 1000 so the sidecar-written token and key (mode 0640 on the shared memory volume) and the exchange
+      # Secret (0440) are group-readable. The OCI SDK rejects world-readable keys, so no looser mode.
+      securityContext:
+        fsGroup: 1000
+      # Native sidecar (restartPolicy Always): trades the pod's ServiceAccount token for an OCI resource principal
+      # token every ~90 minutes and writes it to rpst-out. The startup probe holds the exporter back until the first
+      # token exists; the liveness probe restarts a sidecar that cannot refresh before the token expires. The
+      # exporter has no stored OCI key (tnoff/terraform#191).
+      initContainers:
+        - name: rpst
+          restartPolicy: Always
+          image: {{ .Values.rpst.image.repository }}:{{ required "rpst.image.tag is set by the environment" .Values.rpst.image.tag }}
+          env:
+            - name: RPST_DOMAIN_URL
+              value: {{ required "rpst.domainUrl is set by the environment" .Values.rpst.domainUrl | quote }}
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: SERVICE_ACCOUNT_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.serviceAccountName
+            # Log lines and spans also go to the collector over OTLP; the log-collector no longer scrapes this container.
+            - name: OTLP_LOGS_ENABLED
+              value: "true"
+            - name: OTLP_TRACES_ENABLED
+              value: "true"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otel.endpoint | quote }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "deployment.environment={{ .Values.otel.environment }}"
+          startupProbe:
+            exec:
+              # The Go sidecar image is distroless (no sh); --check reads rpst and private.pem and needs rpst valid for > 60s.
+              command: [rpst-sidecar, --check]
+            periodSeconds: 5
+            failureThreshold: 120
+            timeoutSeconds: 30
+          livenessProbe:
+            exec:
+              # --check fails once rpst has <= 60s left, which the sidecar (refreshing at half the 180 minute lifetime)
+              # only reaches if it has stopped refreshing.
+              command: [rpst-sidecar, --check]
+            periodSeconds: 60
+            timeoutSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            {{- toYaml .Values.rpst.resources | nindent 12 }}
+          volumeMounts:
+            - name: rpst-out
+              mountPath: /var/run/rpst/out
+            - name: oci-token
+              mountPath: /var/run/secrets/tokens/oci
+              readOnly: true
+            - name: rpst-client
+              mountPath: /var/run/rpst/client
+              readOnly: true
+      containers:
+        - name: {{ include "exporter.name" . }}
+          image: {{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+          ports:
+            - name: metrics
+              containerPort: {{ .Values.exporter.metricsPort }}
+          env:
+            - name: QUERIES_FILE
+              value: /etc/oci-monitoring-exporter/queries.yaml
+            - name: OCI_AUTH
+              value: resource_principal
+            - name: OCI_COMPARTMENT_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ .Values.oci.compartmentConfigMap.name }}
+                  key: {{ .Values.oci.compartmentConfigMap.key }}
+            - name: OCI_RESOURCE_PRINCIPAL_VERSION
+              value: "2.2"
+            - name: OCI_RESOURCE_PRINCIPAL_RPST
+              value: /var/run/rpst/out/rpst
+            - name: OCI_RESOURCE_PRINCIPAL_PRIVATE_PEM
+              value: /var/run/rpst/out/private.pem
+            - name: OCI_RESOURCE_PRINCIPAL_REGION
+              value: {{ required "oci.region is set by the environment" .Values.oci.region | quote }}
+            - name: OCI_REGION
+              value: {{ .Values.oci.region | quote }}
+            - name: METRICS_ADDR
+              value: "0.0.0.0"
+            - name: METRICS_PORT
+              value: {{ .Values.exporter.metricsPort | quote }}
+            - name: POLL_INTERVAL_SECONDS
+              value: {{ .Values.exporter.pollIntervalSeconds | quote }}
+            # The exporter's own observability goes to the otel-collector (distinct from the OCI metrics it re-exposes).
+            - name: OTLP_METRICS_ENABLED
+              value: "true"
+            - name: OTLP_LOGS_ENABLED
+              value: "true"
+            - name: OTLP_TRACES_ENABLED
+              value: "true"
+            - name: OTEL_SERVICE_NAME
+              value: {{ include "exporter.name" . }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "deployment.environment={{ .Values.otel.environment }}"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otel.endpoint | quote }}
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "http/protobuf"
+            - name: OTEL_EXPORTER_OTLP_INSECURE
+              value: "true"
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 5
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 5
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: rpst-out
+              mountPath: /var/run/rpst/out
+              readOnly: true
+            - name: queries
+              mountPath: /etc/oci-monitoring-exporter
+              readOnly: true
+      volumes:
+        # Token and key written by the sidecar; memory-backed so they never touch disk.
+        - name: rpst-out
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        # The pod's ServiceAccount token, audience = the identity domain URL.
+        - name: oci-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ required "rpst.domainUrl is set by the environment" .Values.rpst.domainUrl | quote }}
+                  expirationSeconds: 600
+                  path: token
+        # Exchange app credentials (terraform apps/ rpst_exchange_creds).
+        - name: rpst-client
+          secret:
+            secretName: {{ .Values.rpst.exchangeSecret }}
+            defaultMode: 0440
+        - name: queries
+          configMap:
+            name: {{ include "exporter.name" . }}-queries
