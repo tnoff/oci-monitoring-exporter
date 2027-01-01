@@ -84,8 +84,7 @@ Selected with `OCI_AUTH` (invalid values are a configuration error):
   poll instead of exiting; failed polls are logged and counted as
   `outcome="error"` as usual.
 
-In the cluster this runs as `resource_principal`: the Deployment in docker-apps
-(`monitoring/oci-monitoring-exporter`) adds the `rpst_sidecar` container, and the
+In the cluster this runs as `resource_principal`: the Helm chart in [`chart/`](chart/) adds the `rpst_sidecar` container, and the
 IAM policy it is matched against is `k8s_workloads` in `tnoff/terraform` `oci/`.
 How the pieces fit together, and how to put another workload on the same path, is in
 [the workload federation doc](https://github.com/tnoff/terraform-admin/blob/main/docs/k8s-workload-federation.md).
@@ -101,25 +100,32 @@ documented in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Deployment
 
-Runs as a single-replica Deployment in the `monitoring` namespace of the OKE
-cluster, defined in
-[`docker-apps/monitoring/oci-monitoring-exporter/`](https://github.com/tnoff/docker-apps/tree/main/monitoring/oci-monitoring-exporter):
+Runs as a single-replica Deployment in the `monitoring` namespace of the OKE cluster. The repo ships it as two Helm
+charts, both pushed to OCIR (`oci://iad.ocir.io/tnoff`) at the same `VERSION` by every release:
 
-- Image `iad.ocir.io/tnoff/oci-monitoring-exporter`, shipped with the two Helm charts (`chart/` and `observability/`)
-  at the same `VERSION`. docker-apps runs them as two HelmReleases that pin that version, and sets the values (image tag,
-  region, queries).
+- `oci-monitoring-exporter-chart` ([`chart/`](chart/)): the Deployment (with the `rpst` sidecar), Service, ConfigMap of
+  queries and ServiceAccount. Its `appVersion` is the image tag built by the same release
+  (`iad.ocir.io/tnoff/oci-monitoring-exporter`).
+- `oci-monitoring-exporter-observability` ([`observability/`](observability/)): the dashboard and alert rules, rendered
+  with `kubectl kustomize` and published verbatim.
+
+[tnoff/docker-apps](https://github.com/tnoff/docker-apps/tree/main/monitoring/oci-monitoring-exporter) runs them as two
+HelmReleases that pin a version, and holds what an environment tunes as chart values: the image tag, region, node
+selector, the sidecar's tag and identity domain, and the real `queries`. The chart owns the structure. A version bump there
+is a reviewed pull request, so a release reaches the cluster when that is merged, not when this repo is.
+
 - It authenticates as a resource principal (`OCI_AUTH=resource_principal`): a
   native `rpst` sidecar exchanges the pod's ServiceAccount token for a short-lived
   token and rewrites it on a timer, so no API key is stored. The access is the
   `k8s-workload-oci-monitoring-exporter` policy in `tnoff/terraform`.
 - The query list is the ConfigMap `oci-monitoring-exporter-queries`, mounted at
-  `/etc/oci-monitoring-exporter/queries.yaml`. Currently `oci_computeagent`
+  `/etc/oci-monitoring-exporter/queries.yaml`, from the `queries` chart value. Currently `oci_computeagent`
   (CPU, memory), `oci_oke` (node condition) and `oci_objectstorage` (stored
   bytes, object count).
 - The monitoring OTel collector scrapes `:9090/metrics` every 60s (job
-  `oci-monitoring-exporter`) and forwards to Mimir; a NetworkPolicy allows only
+  `oci-monitoring-exporter`) and forwards to Mimir; a NetworkPolicy in docker-apps allows only
   the collector to reach that port. Grafana alert rules and the
-  `oci-monitoring` dashboard in docker-apps are built on these series.
+  `oci-monitoring` dashboard (the observability chart) are built on these series.
 
 ## Development
 

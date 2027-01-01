@@ -38,7 +38,7 @@ Two modes, chosen with `OCI_AUTH` (instance principals are not supported):
   fed by a sidecar that writes a session token and private key to files. The
   signer is built once (lazily, retried each poll until the files exist) and
   reused. `OCI_CONFIG_FILE` / `OCI_PROFILE` are ignored; `OCI_REGION` is passed
-  as the client region when set. The Deployment (not the code) sets the
+  as the client region when set. The Helm chart (not the code) sets the
   `OCI_RESOURCE_PRINCIPAL_*` variables below.
 
 ## Environment variables
@@ -60,7 +60,7 @@ Two modes, chosen with `OCI_AUTH` (instance principals are not supported):
 | `THIRD_PARTY_DEBUG_LOGS`| `false`                                        | Keep urllib3's per-request DEBUG lines (every OTLP/OCI HTTP call). Off by default so they don't drown the app's logs or echo back through OTLP. |
 
 In `resource_principal` mode the OCI SDK itself reads these, set by the
-Deployment (never by the code):
+Deployment (the Helm chart; never the code):
 
 | Variable                             | Value                                  |
 |--------------------------------------|----------------------------------------|
@@ -70,13 +70,14 @@ Deployment (never by the code):
 | `OCI_RESOURCE_PRINCIPAL_REGION`      | OCI region                             |
 
 The OTLP exporters are configured through the standard `OTEL_EXPORTER_OTLP_*`
-environment variables (the Deployment sets `OTEL_EXPORTER_OTLP_ENDPOINT`,
+environment variables (the chart sets `OTEL_EXPORTER_OTLP_ENDPOINT`,
 `OTEL_SERVICE_NAME` and friends). `Config` also parses `OTLP_ENDPOINT` and
 `OTLP_INSECURE`, but nothing reads them, so setting them has no effect.
 
 ## Query config
 
-See [`config.example.yaml`](config.example.yaml). Each entry is one
+See [`config.example.yaml`](config.example.yaml). In the cluster the file is the chart's `queries` value, set in
+docker-apps. Each entry is one
 `(compartment, namespace, metric_names)` tuple with optional `resource_group`,
 `statistic` (default `mean`), `interval` (default `1m`), and `lookback_minutes` (default `15`;
 raise it for metrics OCI publishes sparsely, such as Object Storage, or the series drops out of `/metrics` between datapoints). A missing file
@@ -91,15 +92,36 @@ src/oci_monitoring_exporter/
   oci_client.py  OCI Monitoring SDK wrapper + MQL builder (`summarize()` reads the latest datapoint per series)
   exporter.py    Prometheus collector + poll cycle
   main.py        HTTP server (/metrics + /healthz), poll loop, signal handling
-observability/   the Grafana folder, dashboard and alert rules, applied by Flux (see below)
+chart/           the workload Helm chart: Deployment, Service, ConfigMap, ServiceAccount (see Helm charts)
+observability/   the Grafana folder, dashboard and alert rules, shipped as the observability Helm chart (see below)
 ```
+
+## Helm charts
+
+Two charts are published by every release, both at `VERSION`: `oci-monitoring-exporter-chart` (from `chart/`) and
+`oci-monitoring-exporter-observability` (from `observability/`, see the next section). `Chart.yaml`'s versions are
+placeholders; the release packages with `--version` and `--app-version`, so one number names the chart and the image
+tag it runs.
+
+- The chart owns structure: the pod shape, the sidecar wiring, the labels, the app name (`oci-monitoring-exporter` is
+  the catalog Component, the `kubernetes-id` label and the OTEL `service.name`, so it is not a value).
+- tnoff/docker-apps owns values: image tag, `oci.region`, node selector, resources, the real `queries`, and the
+  sidecar's `rpst.image.tag` and `rpst.domainUrl`. The last three have no default and fail the render when unset. Add a
+  new knob to `values.yaml` with a safe default, and document it in `chart/README.md`.
+- `chart/ci/test-values.yaml` holds placeholder values for CI (not prod values). The `Helm chart` CI job runs
+  `helm lint --strict`, renders with those values and checks the result with kubeconform. To do the same locally:
+  `helm lint chart -f chart/ci/test-values.yaml --strict` and `helm template x chart -f chart/ci/test-values.yaml`.
+- A chart change needs a `VERSION` bump and a changelog fragment to reach the cluster, like code does. Moving
+  docker-apps' two pins to the new version is a manual pull request for now; an automatic one is planned.
+- The query format is the same file described in Query config below; `chart/values.yaml`'s `queries` is its default.
 
 ## Dashboards and alert rules
 
 `observability/` holds the exporter's dashboard and its alerts as Grafana Operator resources. A release renders the
 folder with `kubectl kustomize` and publishes it as the `oci-monitoring-exporter-observability` Helm chart (at the same
 `VERSION` as the workload chart); docker-apps runs it as a HelmRelease in the `monitoring` namespace. A merge that does
-not bump `VERSION` therefore changes nothing in Grafana until the next release. Nothing here is applied by hand.
+not bump `VERSION` therefore changes nothing in Grafana until the next release, and a release only reaches Grafana when
+docker-apps merges the bump to its pinned chart versions. Nothing here is applied by hand.
 
 - `dashboards/oci-exporter.json` is the dashboard as plain JSON. `kustomization.yaml` wraps it in a ConfigMap, and
   `nameref.yaml` makes kustomize follow the ConfigMap's hashed name into the dashboard resource.
