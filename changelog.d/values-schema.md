@@ -1,1 +1,0 @@
-The Helm chart has a `values.schema.json`, so a misspelled value key (which Helm ignored) or an unquoted all-digit tag (a number, not a string) now fails the render instead of changing nothing or deploying a different tag. No change to what the exporter does or to the rendered manifests.

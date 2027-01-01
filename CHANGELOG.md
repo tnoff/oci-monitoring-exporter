@@ -6,6 +6,12 @@ file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.5] - 2027-01-01
+
+### Changed
+
+- The Helm chart has a `values.schema.json`, so a misspelled value key (which Helm ignored) or an unquoted all-digit tag (a number, not a string) now fails the render instead of changing nothing or deploying a different tag. No change to what the exporter does or to the rendered manifests.
+
 ## [0.3.4] - 2027-01-01
 
 ### Changed
