@@ -6,6 +6,7 @@ nav:
   - Development: DEVELOPMENT.md
   - Agents/Conventions: AGENTS.md
   - Telemetry: TELEMETRY.md
+  - Runbook: RUNBOOK.md
   - Contributing: CONTRIBUTING.md
 
 plugins:
