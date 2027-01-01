@@ -106,7 +106,7 @@ tag it runs.
 - The chart owns structure: the pod shape, the sidecar wiring, the labels, the app name (`oci-monitoring-exporter` is
   the catalog Component, the `kubernetes-id` label and the OTEL `service.name`, so it is not a value).
 - tnoff/docker-apps owns values: image tag, `oci.region`, node selector, resources, the real `queries`, and the
-  sidecar's `rpst.image.tag` and `rpst.domainUrl`. The last three have no default and fail the render when unset. Add a
+  sidecar's `rpst.image.tag` and `rpst.domainUrl`. `oci.region`, `rpst.image.tag` and `rpst.domainUrl` have no default and fail the render when unset. Add a
   new knob to `values.yaml` with a safe default, and document it in `chart/README.md`.
 - `chart/ci/test-values.yaml` holds placeholder values for CI (not prod values). The `Helm chart` CI job runs
   `helm lint --strict`, renders with those values and checks the result with kubeconform. To do the same locally:
