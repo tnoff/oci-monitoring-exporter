@@ -1,0 +1,1 @@
+The alert rules link to a runbook (`docs/RUNBOOK.md`) through a `runbook_url` annotation, so the Discord message and the Grafana rule page point at what to check first. No change to what the exporter does or to any alert's query or threshold.
