@@ -96,9 +96,10 @@ observability/   the Grafana folder, dashboard and alert rules, applied by Flux 
 
 ## Dashboards and alert rules
 
-`observability/` holds the exporter's dashboard and its four alerts as Grafana Operator resources. Flux applies
-the folder from `main` into the `monitoring` namespace of the cluster (tnoff/docker-apps#2341), so a merge is the
-deploy. Nothing here is applied by hand.
+`observability/` holds the exporter's dashboard and its alerts as Grafana Operator resources. A release renders the
+folder with `kubectl kustomize` and publishes it as the `oci-monitoring-exporter-observability` Helm chart (at the same
+`VERSION` as the workload chart); docker-apps runs it as a HelmRelease in the `monitoring` namespace. A merge that does
+not bump `VERSION` therefore changes nothing in Grafana until the next release. Nothing here is applied by hand.
 
 - `dashboards/oci-exporter.json` is the dashboard as plain JSON. `kustomization.yaml` wraps it in a ConfigMap, and
   `nameref.yaml` makes kustomize follow the ConfigMap's hashed name into the dashboard resource.
@@ -122,8 +123,8 @@ Three files in `.github/workflows/`, plus the fleet failure notifier:
   check when `.github/` changes; the observability check when `observability/`, `telemetry.yaml` or `.github/`
   change. The secret scan always runs. The lists are in the `changes` job, so a new top-level
   source directory has to be added there.
-- `cd.yml` runs on pushes to `main`: the release, the image push and docker-apps bump (when `VERSION` and an image
-  input changed), the mirror, the docs, and a tox cache re-warm when `pyproject.toml` or `tox.ini` changed.
+- `cd.yml` runs on pushes to `main`: the release, the image push (when an image input changed), the two Helm chart
+  pushes (on a release), the mirror, the docs, and a tox cache re-warm when `pyproject.toml` or `tox.ini` changed.
 - `scheduled.yml` runs weekly, and by hand from the Actions tab. The weekly run does Renovate, branch cleanup and
   a full tox run on every interpreter (the coverage report is kept as an artifact for 30 days, and a failure
   alerts like any other). A manual run does Renovate only, unless you tick branch cleanup or set `tox` to `cache`
@@ -136,8 +137,8 @@ fragments into `CHANGELOG.md`, tags the commit and creates the GitHub release in
 change `VERSION` releases nothing, and a fragment merged without a bump waits for the next one. Don't tag by hand.
 
 The image is pushed to OCIR (`iad.ocir.io/tnoff/oci-monitoring-exporter`, with a short-lived token from the job's
-GitHub OIDC identity) and docker-apps is asked to bump its pin only when `VERSION` changed **and** the Dockerfile,
-`pyproject.toml` or `src/` changed: the image and the version go hand in hand.
+GitHub OIDC identity) only when `VERSION` changed **and** the Dockerfile, `pyproject.toml` or `src/` changed: the
+image and the version go hand in hand. Every release also pushes both Helm charts at `VERSION`.
 
 Renovate's code updates go on `renovate/dev-` branches, which bump `VERSION`. Everything that is not code (action
 and workflow pins, test and lint tooling) is one grouped `ci tooling` PR with no bump, so it never releases.

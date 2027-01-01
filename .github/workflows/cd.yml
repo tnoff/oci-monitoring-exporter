@@ -4,7 +4,7 @@ name: CD
 # changelog fragments, pushes the fold commit with `[skip ci]` (so that push starts no second run), tags that
 # same commit, creates the GitHub release, and tells fleet-mirror to push the repo to its GitLab copy.
 #
-# It also builds and pushes the image and dispatches the docker-apps bump (push-image, trigger-bump), when an image input changed,
+# It also builds and pushes the image (push-image), when an image input changed,
 # and on a release publishes the Helm charts at that version (publish-chart).
 #
 # This replaces release.yml's two-pass design (a fold run, then a tag run triggered by the fold push), mirror.yml
@@ -57,7 +57,7 @@ jobs:
       # techdocs-publish.yml used to filter on `paths:`. A job cannot, so decide here. A push whose previous
       # head is not in the clone (a force push) does everything.
       #
-      #   image    Dockerfile or the files it copies changed: build and push the image, and ask docker-apps to bump its pin.
+      #   image    Dockerfile or the files it copies changed: build and push the image.
       #   tox      pyproject.toml or tox.ini changed: re-warm the .tox cache (its key hashes them).
       #   release  VERSION changed: the merge is a release, so fold, tag and release it. A release also builds the image
       #            (even when no image input changed) and publishes the Helm charts at that version.
@@ -145,11 +145,11 @@ jobs:
           app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
           source_sha: ${{ steps.assemble.outputs.sha || github.sha }}
 
-  # Builds the image and pushes it to OCIR, then asks docker-apps to bump its pin. Runs on the merge commit, once:
+  # Builds the image and pushes it to OCIR. Runs on the merge commit, once:
   # the changelog fold commit starts no run of its own, so the old "not on the fold commit" guard is gone. Needs the
   # release job only to run after it; `!cancelled()` keeps an image push independent of a failed release, as before.
   # Fails open: an unknown previous head (a force push) builds anyway, because a build that did not need to happen
-  # costs minutes and a build that silently did not happen leaves docker-apps pinned to a stale image.
+  # costs minutes and a build that silently did not happen leaves the charts pointing at an image that was never built.
   push-image:
     name: Push image
     needs: release
@@ -164,7 +164,7 @@ jobs:
       id-token: write
     uses: tnoff/github-workflows/.github/workflows/docker-push-oidc.yml@6dd2d4e22da110e8823a91bd8530fcdc31475526  # docker-push-oidc-v1.2.0
     # registry / namespace / repo_name are INPUTS, not secrets: GitHub refuses to set a job output containing secret
-    # material, so as secrets the `image` output came back empty and trigger-bump sent a blank IMAGE_NAME.
+    # material, so as secrets the `image` output came back empty.
     with:
       oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
       oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
@@ -174,20 +174,6 @@ jobs:
     secrets:
       oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
       oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
-
-  # Only when an image input really changed: a chart-only release rebuilds the same image and has nothing to pin.
-  trigger-bump:
-    name: Trigger docker-apps bump
-    needs: [release, push-image]
-    if: ${{ needs.push-image.result == 'success' && needs.release.outputs.image == 'true' }}
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7b7ef2b1483b83795dd17a267d544a754fc0110e  # trigger-bump-dispatch-v1.1.0
-    with:
-      bump_source: oci-monitoring-exporter
-      image: ${{ needs.push-image.outputs.image }}
-      image_tag: ${{ needs.push-image.outputs.secondary_tag }}
-    secrets:
-      app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
-      app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
 
   # Packages the workload chart (chart/) and the observability chart (observability/, rendered with kubectl kustomize)
   # at VERSION and pushes both to OCIR, with the image tag built above as their appVersion. docker-apps pins the version.
