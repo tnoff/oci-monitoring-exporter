@@ -119,6 +119,10 @@ alerts cannot.
 A release of this repo publishes both charts and opens a bump PR in docker-apps (`bump-chart/oci-monitoring-exporter-<version>`).
 Nothing deploys until that PR is merged, and the charts' `appVersion` is the image, so the image changes with it.
 
+**Every release restarts the pod**, including one that only changes alerts, dashboards or docs. Each release builds a new
+image from its commit and the workload chart's `appVersion` names it, so merging the bump replaces the pod (same Deployment,
+about 30 seconds, metrics resume on the next scrape). Seen on 0.3.6, which changed only alert annotations.
+
 - **Bad release after merge:** revert the bump PR in docker-apps (or bump to the last good version). Flux applies it.
 - **Failed upgrade:** the HelmRelease retries twice and rolls back on its own. This has never been exercised here, so
   check `kubectl -n monitoring describe helmrelease oci-monitoring-exporter` rather than assuming it worked.
