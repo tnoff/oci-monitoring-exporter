@@ -33,6 +33,7 @@ spec:
         __dashboardUid__: oci-exporter
         __panelId__: "2"
         summary: oci-monitoring-exporter has made no successful poll in 15m
+        runbook_url: https://github.com/tnoff/oci-monitoring-exporter/blob/main/docs/RUNBOOK.md#oci-exporter-poll-stalled
         description: >-
           No successful OCI Monitoring poll cycle was recorded. Check the exporter pod and its rpst sidecar logs
           first (RPST exchange failed lines), then the k8s-workloads trust and the hosted JWKS.
@@ -78,6 +79,7 @@ spec:
         __dashboardUid__: oci-exporter
         __panelId__: "2"
         summary: oci-monitoring-exporter polls are failing
+        runbook_url: https://github.com/tnoff/oci-monitoring-exporter/blob/main/docs/RUNBOOK.md#oci-exporter-poll-errors
         description: >-
           More than 3 poll errors in 15 minutes. If it started suddenly the resource-principal policy
           (k8s-workload-oci-monitoring-exporter) or the token is the likely cause; the exporter logs the OCI
@@ -125,6 +127,7 @@ spec:
         __dashboardUid__: oci-exporter
         __panelId__: "1"
         summary: oci-monitoring-exporter spans are failing
+        runbook_url: https://github.com/tnoff/oci-monitoring-exporter/blob/main/docs/RUNBOOK.md#oci-exporter-span-success-rate-low
         description: >-
           Fewer than 95% of the exporter's spans ended without error over the last 15 minutes. Poll Errors counts
           failed polls; this also catches a failing OCI call inside a poll that still completes. The Error Spans
@@ -176,6 +179,7 @@ spec:
         __dashboardUid__: oci-exporter
         __panelId__: "3"
         summary: oci-monitoring-exporter poll cycles are slow
+        runbook_url: https://github.com/tnoff/oci-monitoring-exporter/blob/main/docs/RUNBOOK.md#oci-exporter-poll-slow
         description: >-
           The p95 duration of the exporter's poll cycle (oci_exporter.poll) was over 10s for the last 30 minutes. It polls
           every 60s and the p95 is normally about a second (under 1% of cycles take over 2s, none took over 10s in a
@@ -229,6 +233,7 @@ spec:
         __dashboardUid__: oci-exporter
         __panelId__: "6"
         summary: "The exporter has exported no {{ $labels.family }} series for 15m"
+        runbook_url: https://github.com/tnoff/oci-monitoring-exporter/blob/main/docs/RUNBOOK.md#oci-exporter-output-missing
         description: >-
           Mimir has no oci_monitoring_{{ $labels.family }} series from the last 15 minutes. The CPU, memory and node
           condition series are what the OKE node alerts in tnoff/docker-apps read (Default Pool CPU High, Node Memory High

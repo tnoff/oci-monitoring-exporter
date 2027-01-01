@@ -46,7 +46,9 @@ Log lines that mean something:
 
 ## Alerts
 
-### OCI Exporter Poll Stalled (`oci-monitoring-exporter-poll-stalled`)
+### OCI Exporter Poll Stalled
+
+Rule uid: `oci-monitoring-exporter-poll-stalled`.
 
 No successful `oci_exporter.namespace.poll` span in 15 minutes (5m `for`). No data also fires it.
 
@@ -57,7 +59,9 @@ No successful `oci_exporter.namespace.poll` span in 15 minutes (5m `for`). No da
    is a platform problem, not this service's.
 3. Pod is running and logging errors: see *Poll Errors*.
 
-### OCI Exporter Poll Errors (`oci-monitoring-exporter-poll-errors`)
+### OCI Exporter Poll Errors
+
+Rule uid: `oci-monitoring-exporter-poll-errors`.
 
 More than 3 failed polls in 15 minutes. Read the status code in `poll failed for namespace ...`:
 
@@ -75,19 +79,25 @@ workload is affected and the fix is in the `workload-federation` system (the tru
 fresh by the `jwks-publisher` CronJob, which runs every 10 minutes). If only this pod fails, check that the
 ServiceAccount name and namespace still match the `oci-monitoring-exporter` entry in `k8s_workloads`.
 
-### OCI Exporter Span Success Rate Low (`oci-monitoring-exporter-span-success`)
+### OCI Exporter Span Success Rate Low
+
+Rule uid: `oci-monitoring-exporter-span-success`.
 
 Under 95% of the exporter's spans ended without error over 15 minutes. It also catches a failing OCI call inside a poll
 that still completes. The **Error Spans** panel lists them; in Tempo:
 `{resource.service.name="oci-monitoring-exporter" && status=error}`. Then as *Poll Errors*.
 
-### OCI Exporter Poll Slow (`oci-monitoring-exporter-poll-slow`)
+### OCI Exporter Poll Slow
+
+Rule uid: `oci-monitoring-exporter-poll-slow`.
 
 p95 of a poll cycle over 10s for 30 minutes (normally about a second). OCI Monitoring is slow or rate limiting. The
 duration panels show which namespace or metric. A cycle longer than the 60s interval delays the next one. Nothing to
 fix on our side unless the query list grew; there is no action besides watching it.
 
-### OCI Exporter Output Missing (`oci-monitoring-exporter-output-missing`)
+### OCI Exporter Output Missing
+
+Rule uid: `oci-monitoring-exporter-output-missing`.
 
 No `oci_monitoring_<family>` series in Mimir for 15 minutes (`family` is one of `computeagent_cpu_utilization`,
 `computeagent_memory_utilization`, `oke_kubernetes_node_condition`, `objectstorage_stored_bytes`, `objectstorage_object_count`).
