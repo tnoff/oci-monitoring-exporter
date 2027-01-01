@@ -6,6 +6,12 @@ file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.4] - 2027-01-01
+
+### Changed
+
+- A release now also publishes the exporter's two Helm charts to OCIR, `oci-monitoring-exporter-chart` (Deployment with the rpst sidecar, Service, ConfigMap, ServiceAccount) and `oci-monitoring-exporter-observability` (the dashboard and alert rules), both at the release version and naming the image built with it. Nothing deploys from them yet: docker-apps still runs its own manifests. The exporter itself is unchanged.
+
 ## [0.3.3] - 2026-12-30
 
 ### Changed
