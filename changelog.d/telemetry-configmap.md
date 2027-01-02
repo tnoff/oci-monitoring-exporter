@@ -1,0 +1,1 @@
+The observability chart now also carries the exporter's `telemetry.yaml` and `lint.yaml` in a ConfigMap labelled `tnoff.dev/telemetry-manifest`, so a job in the cluster can compare the telemetry contract of the running release with what the exporter emits. Nothing mounts it and the exporter is unchanged.

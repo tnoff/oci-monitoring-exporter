@@ -22,3 +22,16 @@ configMapGenerator:
         app.kubernetes.io/managed-by: grafana-operator
     files:
       - oci-exporter.json=dashboards/oci-exporter.json
+  # The service's telemetry contract, shipped with the charts so the cluster can compare it with what the service really
+  # emits (tnoff/docker-apps#2648): a daily job lists ConfigMaps by the label below and reads the two files. It is the
+  # manifest of the release that is running, not of main. Nothing mounts it. telemetry.yaml lives at the repo root (where
+  # the tests write it and the lint reads it), which kustomize only reads with --load-restrictor LoadRestrictionsNone: CI
+  # and the publish workflow pass it. No name hash: the job finds it by label, and a stable name reads better in kubectl.
+  - name: oci-monitoring-exporter-telemetry
+    options:
+      disableNameSuffixHash: true
+      labels:
+        tnoff.dev/telemetry-manifest: "true"
+    files:
+      - telemetry.yaml=../telemetry.yaml
+      - lint.yaml=lint.yaml

@@ -158,8 +158,28 @@ jobs:
       - name: Lint
         run: observability-lint check .
 
+      # --load-restrictor LoadRestrictionsNone: the kustomization ships ../telemetry.yaml (the telemetry ConfigMap), a file
+      # outside observability/. The publish workflow renders it the same way.
       - name: Render what Flux applies
-        run: kubectl kustomize observability > /dev/null
+        run: kubectl kustomize --load-restrictor LoadRestrictionsNone observability > /dev/null
+
+      - name: The telemetry ConfigMap carries the repo's manifest
+        run: |
+          kubectl kustomize --load-restrictor LoadRestrictionsNone observability > "${RUNNER_TEMP}/rendered.yaml"
+          python3 - <<'PY'
+          import os, sys
+          import yaml
+          docs = list(yaml.safe_load_all(open(os.environ["RUNNER_TEMP"] + "/rendered.yaml")))
+          found = [d for d in docs if d and d.get("kind") == "ConfigMap"
+                   and d["metadata"].get("labels", {}).get("tnoff.dev/telemetry-manifest") == "true"]
+          if len(found) != 1:
+              sys.exit(f"expected one telemetry ConfigMap, found {len(found)}")
+          data = found[0]["data"]
+          for key, path in (("telemetry.yaml", "telemetry.yaml"), ("lint.yaml", "observability/lint.yaml")):
+              if data.get(key) != open(path).read():
+                  sys.exit(f"{key} in the ConfigMap differs from {path}")
+          print("ok:", ", ".join(sorted(data)))
+          PY
 
   # The Helm chart (chart/): the workload manifests, shipped to docker-apps as an OCI chart (a later change adds the
   # publish step). Lints it, renders it with the test values (no prod values here), and checks the render against the
