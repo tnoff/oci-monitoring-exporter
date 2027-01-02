@@ -193,6 +193,8 @@ jobs:
       chart_dir: chart
       observability_dir: observability
       observability_chart_name: oci-monitoring-exporter-observability
+      # The observability kustomization ships ../telemetry.yaml (the telemetry ConfigMap), a file outside observability/.
+      observability_allow_outside_files: true
       oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
       oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
       registry: ${{ vars.OCI_REGISTRY }}

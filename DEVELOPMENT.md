@@ -126,15 +126,20 @@ docker-apps merges the bump to its pinned chart versions. Nothing here is applie
 
 - `dashboards/oci-exporter.json` is the dashboard as plain JSON. `kustomization.yaml` wraps it in a ConfigMap, and
   `nameref.yaml` makes kustomize follow the ConfigMap's hashed name into the dashboard resource.
-- `alerts/oci-monitoring-exporter.yaml` has the Poll Stalled, Poll Errors, Span Success Rate Low and Poll Slow rules. They read
-  the collector's span metrics (`traces_span_metrics_calls`): Poll Stalled and Poll Errors for
+- `alerts/oci-monitoring-exporter.yaml` has the Poll Stalled, Poll Errors, Span Success Rate Low, Poll Slow and Output Missing rules
+  (each has a `runbook_url` into `docs/RUNBOOK.md`). The poll rules read the collector's span metrics (`traces_span_metrics_calls`): Poll Stalled and Poll Errors for
   `oci_exporter.namespace.poll`, Span Success Rate Low for every span the exporter emits. Poll Slow reads the duration
   buckets (`traces_span_metrics_duration_bucket`) of `oci_exporter.poll`: it fires when the p95 over 30 minutes is over
   10s (the poll is every 60s and normally takes about a second), and stays quiet under 10 polls in the window.
 - `lint.yaml` tells `observability-lint` that the collector produces span metrics.
+- The `oci-monitoring-exporter-telemetry` ConfigMap (label `tnoff.dev/telemetry-manifest`) carries `telemetry.yaml` and
+  `lint.yaml` into the observability chart, so the cluster has the contract of the release that is running. The
+  daily drift job in tnoff/docker-apps#2648 lists ConfigMaps by that label and compares the manifest with what Mimir
+  and Tempo see. Nothing mounts it. `telemetry.yaml` is at the repo root, outside `observability/`, so rendering needs
+  `--load-restrictor LoadRestrictionsNone` (CI and the publish workflow pass it).
 
 Check a change before pushing: `pip install "git+https://github.com/tnoff/observability-lint@v0.11.0"`, then
-`observability-lint check .` and `kubectl kustomize observability`. CI runs both.
+`observability-lint check .` and `kubectl kustomize --load-restrictor LoadRestrictionsNone observability`. CI runs both.
 
 ## Workflows
 
