@@ -6,6 +6,12 @@ file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.8] - 2027-01-02
+
+### Changed
+
+- The observability chart now also carries the exporter's `telemetry.yaml` and `lint.yaml` in a ConfigMap named `oci-monitoring-exporter-telemetry`, labelled `tnoff.dev/telemetry-manifest`, so a job in the cluster can compare the telemetry contract of the running release with what the exporter emits (tnoff/docker-apps#2648). Nothing mounts it and the exporter is unchanged. The publish job renders the chart with the new `observability_allow_outside_files` input of `helm-push-oidc` v1.1.0, because `telemetry.yaml` sits at the repo root, and CI checks that the rendered ConfigMap equals the repo's two files. This is the first release that carries it: the 0.3.7 publish did not include it.
+
 ## [0.3.7] - 2027-01-01
 
 ### Changed
