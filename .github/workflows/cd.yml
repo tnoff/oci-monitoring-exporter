@@ -186,7 +186,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: tnoff/github-workflows/.github/workflows/helm-push-oidc.yml@534a91b078e250623176d118fc843d49eaa6efd2  # helm-push-oidc-v1.0.0
+    uses: tnoff/github-workflows/.github/workflows/helm-push-oidc.yml@9d1a98b162538f09f2bf20b614400094da38627b  # helm-push-oidc-v1.1.0
     with:
       version: ${{ needs.release.outputs.version }}
       app_version: ${{ needs.push-image.outputs.secondary_tag }}
